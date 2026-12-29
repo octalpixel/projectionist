@@ -2,14 +2,14 @@
 
 **Result:** One extension replaces Video Speed Controller, Volume Booster and the Picture-in-Picture extension. It also selects audio tracks and remembers your choices for each site.
 
-**Time estimate: about 2.5 to 3 hours**, plus one short Netflix check from you. This assumes 10 to 20 minutes for each worker run and one round of fixes. I have not timed this worker yet, so I will correct the estimate after slice 1.
-
 ## Decisions you approved
 - The extension is for you only. You load the built folder into Chrome. There is no store release.
 - It remembers the audio language that you pick on each site. It does not change audio before you pick.
 - A small badge shows each change for a moment. All other controls are in the popup.
 - Prime Video and Disney+ audio are out of scope.
 - All seven slices are in scope.
+- Added on 2026-12-30: a player page with a queue (slice 8). The audio menu for local files in a normal tab stays, with a help tip about the Chrome flag that it needs.
+- Added on 2026-12-30: tests open one browser at a time, because this Mac is short of capacity.
 
 ## Who does what
 - I own the design, the shared types, the briefs, every code review and every merge.
@@ -40,7 +40,7 @@
 **3. YouTube audio tracks (needs 1; runs with 2, 30 min together).**
 - Proof: a dub plays after selection, the next video uses the same language, and a manual change stays.
 
-**4. Netflix and web player tracks (needs 3).** JW Player, Video.js, and hls.js and Shaka where the page exposes them.
+**4. Netflix and web player tracks (needs 3).** JW Player, Video.js, and hls.js and Shaka where the page exposes them. Also local files that are opened in a tab, which needs a Chrome flag.
 - Proof: the language changes on one demo page for each player. You confirm Netflix.
 
 **5. Playback tools (needs 1; runs with 4, 30 min together).** Picture-in-picture, A-B loop, frame step and screenshot.
@@ -52,7 +52,11 @@
 **7. Subtitles (needs 1; runs with 6, 25 min together).** Load an `.srt` file, move its timing and change its style.
 - Proof: a shifted file lines up with the video, also in fullscreen.
 
-**8. Final pass (me, 30 min).** Delete unused code, do the Gemini review, fix, run all proofs again and build the final folder and zip.
+**8. Player page (needs 2 to 7).** Drop files or a folder and play them as a queue. Uses Mediabunny to read the files, so audio tracks work without a Chrome flag. Remembers the position in each file and loads an `.srt` with the same name.
+- Proof: an MKV with several audio tracks plays, the next file starts by itself, and the language and speed stay.
+- Out of scope: subtitles inside an MKV, AVI files, Dolby and DTS sound.
+
+**9. Final pass (me).** Delete unused code, do the Gemini review, fix, run all proofs again and build the final folder and zip.
 
 Parallel slices use separate git worktrees. I merge them one at a time and run all proofs after each merge.
 
