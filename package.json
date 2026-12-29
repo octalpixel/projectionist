@@ -1,0 +1,29 @@
+{
+  "name": "video-toolkit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "prepare": "wxt prepare",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test --project local",
+    "e2e:live": "playwright test --project live",
+    "check:comments": "node scripts/no-comments.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wxt": "0.21.5"
+  },
+  "dependencies": {
+    "valibot": "^1.6.0"
+  }
+}

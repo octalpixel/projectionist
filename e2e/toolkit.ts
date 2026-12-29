@@ -1,0 +1,60 @@
+import { join } from 'node:path';
+import { chromium, expect, test as base, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { startFixtureServer } from './fixtures/server';
+
+const EXTENSION = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
+
+type Sites = { url(path: string): string; otherUrl(path: string): string };
+
+type TestFixtures = {
+  context: BrowserContext;
+  background: Worker;
+  openPopup(page: Page): Promise<Page>;
+};
+
+export const test = base.extend<TestFixtures, { sites: Sites }>({
+  sites: [
+    async ({}, use) => {
+      const server = await startFixtureServer();
+      await use({
+        url: (path) => `http://127.0.0.1:${server.port}/${path}`,
+        otherUrl: (path) => `http://localhost:${server.port}/${path}`,
+      });
+      await server.close();
+    },
+    { scope: 'worker' },
+  ],
+  context: async ({}, use) => {
+    const context = await chromium.launchPersistentContext('', {
+      channel: 'chromium',
+      args: [
+        `--disable-extensions-except=${EXTENSION}`,
+        `--load-extension=${EXTENSION}`,
+        '--autoplay-policy=no-user-gesture-required',
+        '--mute-audio',
+      ],
+    });
+    await use(context);
+    await context.close();
+  },
+  background: async ({ context }, use) => {
+    await use(context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker')));
+  },
+  openPopup: async ({ context, background }, use) => {
+    await use(async (page) => {
+      await page.bringToFront();
+      const tab = await background.evaluate(async () => {
+        const [active] = await chrome.tabs.query({ active: true });
+        return active;
+      });
+      const popup = await context.newPage();
+      await popup.addInitScript((target) => {
+        chrome.tabs.query = (() => Promise.resolve([target])) as typeof chrome.tabs.query;
+      }, tab);
+      await popup.goto(new URL('/popup.html', background.url()).href);
+      return popup;
+    });
+  },
+});
+
+export { expect };
