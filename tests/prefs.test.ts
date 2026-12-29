@@ -16,7 +16,7 @@ const isAllowed = (value: unknown): boolean =>
 test('saved settings accept exactly the speeds inside the limits', () => {
   fc.assert(
     fc.property(fc.boolean(), speed, (enabled, value) => {
-      expect(v.is(PrefsSchema, { enabled, speed: value })).toBe(isAllowed(value));
+      expect(v.is(PrefsSchema, { enabled, speed: value, audio: null })).toBe(isAllowed(value));
       expect(v.is(PrefsPatchSchema, { speed: value })).toBe(isAllowed(value));
     }),
   );
@@ -26,7 +26,7 @@ test('settings with an unknown key are rejected', () => {
   const unknownKey = fc.string().filter((key) => !(key in PrefsSchema.entries) && key !== '__proto__');
   fc.assert(
     fc.property(unknownKey, (key) => {
-      expect(v.is(PrefsSchema, { enabled: true, speed: null, [key]: 1 })).toBe(false);
+      expect(v.is(PrefsSchema, { enabled: true, speed: null, audio: null, [key]: 1 })).toBe(false);
       expect(v.is(PrefsPatchSchema, { [key]: 1 })).toBe(false);
     }),
   );

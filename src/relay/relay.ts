@@ -17,6 +17,7 @@ export function startRelay(): void {
   const pending = new Map<number, (snapshot: Snapshot | null) => void>();
   let nextId = 0;
   let active = false;
+  let saved: Promise<void> = Promise.resolve();
 
   const welcomed = tell<FrameWelcome>({ type: 'frame.ready' });
 
@@ -26,12 +27,15 @@ export function startRelay(): void {
         active = message.active;
         return void welcomed.then(() => tell({ type: 'frame.active', active }));
       case 'save':
-        return void tell({ type: 'frame.save', patch: message.patch });
+        saved = tell({ type: 'frame.save', patch: message.patch });
+        return;
       case 'forward':
         return void tell({ type: 'frame.forward', command: message.command });
       case 'ran':
-        pending.get(message.id)?.(message.snapshot);
-        pending.delete(message.id);
+        void saved.finally(() => {
+          pending.get(message.id)?.(message.snapshot);
+          pending.delete(message.id);
+        });
     }
   });
 

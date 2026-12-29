@@ -1,0 +1,99 @@
+<!doctype html>
+<title>YouTube-like player</title>
+<div id="movie_player" class="html5-video-player">
+  <video id="video" src="/media/plain.mp4" controls width="640"></video>
+</div>
+<button id="next" type="button">Next video</button>
+<button id="ad-end" type="button">End ad</button>
+<button id="menu-es" type="button">Site Spanish</button>
+<script>
+  const params = new URLSearchParams(location.search);
+  const player = document.getElementById('movie_player');
+  const video = document.getElementById('video');
+  const catalog = {
+    one: [
+      { id: 'en-orig', language: 'en.4', name: 'English original', isDefault: true, isAutoDubbed: false },
+      { id: 'hi-dub', language: 'hi.3', name: 'Hindi', isDefault: false, isAutoDubbed: false },
+      { id: 'es-dub', language: 'es.3', name: 'Spanish', isDefault: false, isAutoDubbed: false },
+      { id: 'ta-dub', language: 'ta.3', name: 'Tamil', isDefault: false, isAutoDubbed: false },
+      { id: 'ar-dub', language: 'ar.3', name: 'Arabic', isDefault: false, isAutoDubbed: false },
+    ],
+    two: [
+      { id: 'en-orig-2', language: 'en.4', name: 'English original', isDefault: true, isAutoDubbed: false },
+      { id: 'hi-dub-2', language: 'hi.3', name: 'Hindi', isDefault: false, isAutoDubbed: false },
+      { id: 'es-dub-2', language: 'es.3', name: 'Spanish', isDefault: false, isAutoDubbed: false },
+    ],
+    three: [
+      { id: 'en-orig-3', language: 'en.4', name: 'English original', isDefault: true, isAutoDubbed: false },
+      { id: 'es-dub-3', language: 'es.3', name: 'Spanish', isDefault: false, isAutoDubbed: false },
+    ],
+  };
+
+  let videoId = params.get('v') || 'one';
+  let currentId = 'und';
+  let ready = false;
+  const broken = params.get('broken') === '1';
+  const fail = params.get('fail') === '1';
+  if (params.get('ad') === '1') player.classList.add('ad-showing');
+
+  const tracksFor = () => catalog[videoId] || catalog.one;
+
+  const makeTrack = (entry) => ({
+    id: entry.id,
+    getLanguageInfo() {
+      if (broken) return { id: entry.language, title: entry.name };
+      return {
+        id: entry.language,
+        name: entry.name,
+        isDefault: entry.isDefault,
+        isAutoDubbed: entry.isAutoDubbed,
+      };
+    },
+  });
+
+  const becomeReady = () => {
+    if (player.classList.contains('ad-showing')) return;
+    ready = true;
+    if (currentId === 'und') currentId = tracksFor()[0].id;
+  };
+
+  player.getVideoData = () => ({ video_id: videoId });
+  player.getAvailableAudioTracks = () => (ready || currentId !== 'und' ? tracksFor().map(makeTrack) : []);
+  player.getAudioTrack = () => {
+    if (!ready || currentId === 'und') {
+      return {
+        id: 'und',
+        getLanguageInfo: () => ({ id: 'und', name: 'Default', isDefault: true, isAutoDubbed: false }),
+      };
+    }
+    const entry = tracksFor().find((item) => item.id === currentId) || tracksFor()[0];
+    return makeTrack(entry);
+  };
+  player.setAudioTrack = (track) => {
+    if (!ready || currentId === 'und' || player.classList.contains('ad-showing')) return true;
+    if (fail) return true;
+    currentId = track.id;
+    video.playbackRate = 1;
+    return true;
+  };
+
+  video.addEventListener('playing', becomeReady);
+  video.addEventListener('timeupdate', becomeReady);
+
+  document.getElementById('next').addEventListener('click', () => {
+    videoId = params.get('next') || 'two';
+    currentId = 'und';
+    ready = false;
+    history.replaceState({}, '', `?v=${videoId}`);
+    video.src = '/media/second.mp4';
+    video.play();
+  });
+  document.getElementById('ad-end').addEventListener('click', () => {
+    player.classList.remove('ad-showing');
+    becomeReady();
+  });
+  document.getElementById('menu-es').addEventListener('click', () => {
+    const spanish = tracksFor().find((item) => item.language === 'es.3');
+    if (spanish && ready) currentId = spanish.id;
+  });
+</script>

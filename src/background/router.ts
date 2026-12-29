@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import type { PrefsPatch } from '../shared/prefs';
 import {
   SnapshotSchema,
   ToBackgroundSchema,
@@ -61,9 +62,9 @@ async function reportActive({ tabId, frameId }: Frame, active: boolean): Promise
   else if ((await focusedFrame(tabId)) === frameId) await moveFocus(tabId, null);
 }
 
-async function enable(tabId: number, enabled: boolean): Promise<TabView> {
+async function saveForTab(tabId: number, patch: PrefsPatch): Promise<TabView> {
   const site = siteOf(await chrome.tabs.get(tabId));
-  const prefs = await savePrefs(site, { enabled });
+  const prefs = await savePrefs(site, patch);
   await broadcast(tabId, { type: 'frame.prefs', prefs });
   return viewTab(tabId, null);
 }
@@ -84,8 +85,8 @@ async function handle(message: ToBackground, sender: chrome.runtime.MessageSende
       return viewTab(message.tabId, null);
     case 'popup.run':
       return viewTab(message.tabId, message.command);
-    case 'popup.enable':
-      return enable(message.tabId, message.enabled);
+    case 'popup.save':
+      return saveForTab(message.tabId, message.patch);
   }
 }
 

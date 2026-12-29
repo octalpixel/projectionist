@@ -81,4 +81,10 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
 export const speedOf = (page: Page | FrameLocator, selector = 'video'): Promise<number> =>
   page.locator(selector).evaluate((video: HTMLVideoElement) => video.playbackRate);
 
+export const playsOn = async (page: Page | FrameLocator): Promise<void> => {
+  const time = (): Promise<number> => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime);
+  const from = await time();
+  await expect.poll(time).toBeGreaterThan(from + 0.6);
+};
+
 export { expect };

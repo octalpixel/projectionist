@@ -1,6 +1,8 @@
 import * as v from 'valibot';
+import type { PrefsPatch } from '../shared/prefs';
 import { TabViewSchema, type Command, type TabView, type ToBackground } from '../shared/protocol';
 import { speedPanel } from '../speed/panel';
+import { tracksPanel } from '../tracks/panel';
 import './popup.css';
 
 type State = 'active' | 'empty' | 'off' | 'blocked';
@@ -45,9 +47,10 @@ export async function openPopup(): Promise<void> {
   };
 
   const run = (command: Command): void => void ask({ type: 'popup.run', tabId, command });
-  const panels = [speedPanel(run)];
+  const save = (patch: PrefsPatch): void => void ask({ type: 'popup.save', tabId, patch });
+  const panels = [speedPanel(run), tracksPanel(run, save)];
   find('main', HTMLElement).append(...panels.map((panel) => panel.element));
-  power.addEventListener('change', () => void ask({ type: 'popup.enable', tabId, enabled: power.checked }));
+  power.addEventListener('change', () => save({ enabled: power.checked }));
 
   await ask({ type: 'popup.open', tabId });
 }

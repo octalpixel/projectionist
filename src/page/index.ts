@@ -12,6 +12,7 @@ import {
   type ToPage,
 } from '../shared/protocol';
 import { createSpeedControl, formatSpeed } from '../speed';
+import { createTracks } from '../tracks';
 import { trackMedia } from '../video';
 
 const formatSkip = (seconds: number): string => `${seconds < 0 ? '−' : '+'}${Math.abs(seconds)} s`;
@@ -36,12 +37,16 @@ export function startPage(): void {
   });
 
   const speed = createSpeedControl(store);
+  const tracks = createTracks(store);
   const tracker = trackMedia({
-    found: (media) => speed.attach(media),
+    found: (media) => {
+      speed.attach(media);
+      tracks.attach(media);
+    },
     activeChanged: (media) => relay?.send({ type: 'active', active: media !== null }),
   });
 
-  const execute = (media: HTMLMediaElement, command: Command): string | null => {
+  const execute = (media: HTMLMediaElement, command: Exclude<Command, { type: 'track.select' }>): string | null => {
     switch (command.type) {
       case 'speed.step':
         speed.step(media, command.direction);
@@ -60,12 +65,19 @@ export function startPage(): void {
     }
   };
 
-  function run(command: Command | null): Snapshot | null {
+  async function run(command: Command | null): Promise<Snapshot | null> {
     const media = tracker.active();
     if (!media) return null;
-    const badge = command && prefs.enabled ? execute(media, command) : null;
-    if (badge) showBadge(media, badge);
-    return { speed: media.playbackRate };
+    let trackError = false;
+    if (command && prefs.enabled) {
+      if (command.type === 'track.select') {
+        trackError = !(await tracks.select(media, command.id));
+      } else {
+        const badge = execute(media, command);
+        if (badge) showBadge(media, badge);
+      }
+    }
+    return { speed: media.playbackRate, tracks: tracks.read(media), trackError };
   }
 
   acceptChannel<FromPage, ToPage>(
@@ -74,12 +86,16 @@ export function startPage(): void {
       switch (message.type) {
         case 'prefs':
           prefs = message.prefs;
-          return speed.prefsChanged(tracker.all());
+          speed.prefsChanged(tracker.all());
+          tracks.prefsChanged(tracker.all());
+          return;
         case 'focus':
           focus = message.focus;
           return;
         case 'run':
-          relay?.send({ type: 'ran', id: message.id, snapshot: run(message.command) });
+          void run(message.command).then((snapshot) => {
+            relay?.send({ type: 'ran', id: message.id, snapshot });
+          });
       }
     },
     (channel) => {

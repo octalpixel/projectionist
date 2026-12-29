@@ -49,6 +49,7 @@ Files in `src/entrypoints` only connect these parts.
 ## Speed (`src/speed`)
 
 - A saved speed of `null` means that the user has no opinion, and then the site controls the speed.
+- Loading a new source can reset `playbackRate` while `readyState` is still below `HAVE_METADATA`. That reset is not a menu choice, also when the user has just clicked.
 - A `ratechange` that differs from the saved speed has one of three causes:
   1. A pointer or key is down: the change is temporary, for example YouTube's hold for 2x. It is ignored.
   2. The user just used the page, away from the media, and the media did not load, play or seek since: the user chose a speed in the site's menu. It is saved.
@@ -63,8 +64,21 @@ Files in `src/entrypoints` only connect these parts.
 - The overlay uses the top layer and a constructed stylesheet. A page's content security policy can block a `<style>` element, but not a constructed stylesheet.
 - Writing `currentTime` breaks Netflix. If its player is not found, seeking does nothing.
 
+## Audio tracks (`src/tracks`)
+
+- A saved `audio` of `null` means that the user has never picked, and then the site controls the track.
+- The page applies a saved choice once for each `videoKey`, when the adapter reports a ready list. `playing` and `timeupdate` are the signal that the player may be ready. After that it does not switch again for the same video, so a change in the site's own menu stays.
+- A popup pick of the original track saves `{ type: 'original' }`. Any other pick saves that track's language. `Forget` writes `audio: null` and leaves the current video alone.
+- `Snapshot.tracks` is `null` when this video has no usable track list. `Snapshot.trackError` is true only on the snapshot returned from a failed popup switch.
+- The saved name is the label that the site showed when the user picked. The popup shows it, because the current track can differ from the remembered one.
+
 ## YouTube audio tracks (checked live on 2026-12-30)
 
-- `#movie_player` has `getAvailableAudioTracks()`, `getAudioTrack()` and `setAudioTrack(track)`.
-- `track.getLanguageInfo()` returns `{ id, name, isDefault, isAutoDubbed }`. The ID is a language and a type, for example `en.4` or `ar.3`. Type 4 is the original and type 3 is a dub.
+- `#movie_player` has `getAvailableAudioTracks()`, `getAudioTrack()` and `setAudioTrack(track)`. Watch pages, Shorts and embeds put the `<video>` inside `#movie_player` or `#shorts-player`.
+- `track.getLanguageInfo()` returns `{ id, name, isDefault, isAutoDubbed }`. The object also has helper methods on its prototype, so the parser must ignore extra keys. The ID is a language and a type, for example `en.4` or `ar.3`. Type 4 is the original and type 3 is a dub. The name of an original already contains the word "original". The language is the part before the type suffix.
+- `track.id` is the value that `setAudioTrack` needs. It is not the language ID.
+- `getVideoData().video_id` identifies the current video. YouTube reuses one `<video>` element for later videos.
 - Before playback settles, `getAudioTrack().id` is `und`. A switch in this state returns `true` but has no effect. Wait for another ID, then switch, then read the track again.
+- Ready means more than one track, a current ID that is in the list, and no `ad-showing` class on the player.
+- A track switch can reset `playbackRate`. The saved speed is applied again by the speed control.
+- These methods are page code. A method that is missing, throws or returns an unknown shape means that track selection is not available.

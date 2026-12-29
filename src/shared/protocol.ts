@@ -1,6 +1,18 @@
 import * as v from 'valibot';
 import { PrefsPatchSchema, PrefsSchema, SpeedSchema, type Prefs } from './prefs';
 
+export const TrackSchema = v.strictObject({
+  id: v.pipe(v.string(), v.minLength(1)),
+  language: v.string(),
+  label: v.string(),
+  kind: v.picklist(['original', 'dub', 'auto-dub', 'unknown']),
+});
+
+export const TrackListSchema = v.strictObject({
+  tracks: v.array(TrackSchema),
+  currentId: v.string(),
+});
+
 export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('speed.step'), direction: v.picklist([-1, 1]) }),
   v.strictObject({ type: v.literal('speed.set'), speed: SpeedSchema }),
@@ -10,10 +22,13 @@ export const CommandSchema = v.variant('type', [
     type: v.literal('seek'),
     seconds: v.pipe(v.number(), v.minValue(-600), v.maxValue(600)),
   }),
+  v.strictObject({ type: v.literal('track.select'), id: v.pipe(v.string(), v.minLength(1)) }),
 ]);
 
 export const SnapshotSchema = v.strictObject({
   speed: v.number(),
+  tracks: v.nullable(TrackListSchema),
+  trackError: v.boolean(),
 });
 
 export const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);
@@ -53,9 +68,9 @@ export const ToBackgroundSchema = v.variant('type', [
     command: CommandSchema,
   }),
   v.strictObject({
-    type: v.literal('popup.enable'),
+    type: v.literal('popup.save'),
     tabId: v.number(),
-    enabled: v.boolean(),
+    patch: PrefsPatchSchema,
   }),
 ]);
 
@@ -65,6 +80,8 @@ export const TabViewSchema = v.strictObject({
   snapshot: v.nullable(SnapshotSchema),
 });
 
+export type Track = v.InferOutput<typeof TrackSchema>;
+export type TrackList = v.InferOutput<typeof TrackListSchema>;
 export type Command = v.InferOutput<typeof CommandSchema>;
 export type Snapshot = v.InferOutput<typeof SnapshotSchema>;
 export type Focus = v.InferOutput<typeof FocusSchema>;

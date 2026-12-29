@@ -72,7 +72,8 @@ export function createSpeedControl(prefs: PrefsStore): SpeedControl {
           return;
         }
         if (gesture.isHeld()) return;
-        if (gesture.choseSpeed(media, event.timeStamp, movedAt)) {
+        const isLoaded = media.readyState >= HTMLMediaElement.HAVE_METADATA;
+        if (isLoaded && gesture.choseSpeed(media, event.timeStamp, movedAt)) {
           startOver();
           prefs.save({ speed: inLimits(media.playbackRate) });
           return;
