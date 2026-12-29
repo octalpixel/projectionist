@@ -1,0 +1,12 @@
+<!doctype html>
+<title>Keys</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<script>
+  window.seen = [];
+  window.addEventListener('keydown', (event) => {
+    window.seen.push(event.code);
+  });
+  window.addEventListener('keyup', (event) => {
+    window.seen.push('up:' + event.code);
+  });
+</script>

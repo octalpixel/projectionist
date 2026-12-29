@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Replace video</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<button id="replace" type="button">Replace</button>
+<script>
+  document.getElementById('replace').addEventListener('click', () => {
+    const next = document.createElement('video');
+    next.id = 'video';
+    next.src = '/media/second.mp4';
+    next.controls = true;
+    next.width = 640;
+    document.getElementById('video').replaceWith(next);
+  });
+</script>

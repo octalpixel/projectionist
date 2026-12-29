@@ -1,0 +1,7 @@
+<!doctype html>
+<title>Frame host</title>
+<p id="label">Top page</p>
+<iframe width="640" height="400"></iframe>
+<script>
+  document.querySelector("iframe").src = location.search.slice(1);
+</script>

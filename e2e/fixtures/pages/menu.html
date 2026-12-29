@@ -1,0 +1,13 @@
+<!doctype html>
+<title>Menu</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<button id="fast" type="button">1.5x</button>
+<output></output>
+<script>
+  document.getElementById('fast').addEventListener('click', () => {
+    document.getElementById('video').playbackRate = 1.5;
+  });
+  document.getElementById('video').addEventListener('ratechange', ({ target }) => {
+    document.querySelector('output').textContent = `${target.playbackRate}x`;
+  });
+</script>

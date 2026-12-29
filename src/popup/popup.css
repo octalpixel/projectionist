@@ -1,0 +1,152 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #1b1b1c);
+  --text: light-dark(#1a1a1a, #f2f2f2);
+  --muted: light-dark(#5c5c5c, #a8a8a8);
+  --line: light-dark(#dedede, #353537);
+  --control: light-dark(#f2f2f2, #2a2a2c);
+  --accent: #e5484d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 304px;
+  margin: 0;
+  padding: 0 16px;
+  background: var(--background);
+  color: var(--text);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+header,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+header {
+  height: 48px;
+}
+
+h1 {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+section {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+output {
+  flex: 1;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+button {
+  min-width: 36px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--control);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+button:hover {
+  border-color: var(--line);
+}
+
+button[aria-pressed] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+[role='switch'] {
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  border-radius: 9px;
+  background: var(--muted);
+}
+
+[role='switch']::before {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 2px;
+  border-radius: 50%;
+  background: #ffffff;
+  content: '';
+  transition: translate 120ms ease-out;
+}
+
+[role='switch']:checked {
+  background: var(--accent);
+}
+
+[role='switch']:checked::before {
+  translate: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.message,
+footer {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+footer {
+  color: var(--muted);
+}
+
+[data-state='active'] .message,
+[data-state='loading'] > *,
+[data-state='blocked'] header,
+body:not([data-state='active']) main,
+body:not([data-state='active']) footer {
+  display: none;
+}
+
+[data-state='blocked'] .message {
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role='switch']::before {
+    transition: none;
+  }
+}

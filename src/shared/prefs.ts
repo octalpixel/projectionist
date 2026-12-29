@@ -22,3 +22,8 @@ export type Prefs = v.InferOutput<typeof PrefsSchema>;
 export type PrefsPatch = v.InferOutput<typeof PrefsPatchSchema>;
 
 export const DEFAULT_PREFS: Prefs = { enabled: true, speed: null };
+
+export type PrefsStore = {
+  current(): Prefs;
+  save(patch: PrefsPatch): void;
+};

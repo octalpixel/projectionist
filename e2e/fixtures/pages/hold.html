@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Hold</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<script>
+  const video = document.getElementById('video');
+  let previous = 1;
+  video.addEventListener('pointerdown', () => {
+    previous = video.playbackRate;
+    video.playbackRate = 2;
+  });
+  video.addEventListener('pointerup', () => {
+    video.playbackRate = previous;
+  });
+</script>

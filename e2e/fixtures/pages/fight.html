@@ -1,0 +1,13 @@
+<!doctype html>
+<title>Fight</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<script>
+  const video = document.getElementById('video');
+  window.rateChanges = 0;
+  const reset = () => {
+    window.rateChanges += 1;
+    video.playbackRate = 1;
+  };
+  video.addEventListener('play', reset);
+  video.addEventListener('ratechange', reset);
+</script>

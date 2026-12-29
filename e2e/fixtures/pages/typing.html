@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Typing</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<input id="input" />
+<textarea id="textarea"></textarea>
+<div id="open"></div>
+<div id="closed"></div>
+<input id="range" type="range" />
+<script>
+  document.getElementById('open').attachShadow({ mode: 'open' }).innerHTML =
+    '<div id="editable" contenteditable="true" style="width: 100px; height: 20px"></div>';
+  window.closedRoot = document.getElementById('closed').attachShadow({ mode: 'closed' });
+  window.closedRoot.innerHTML = '<input />';
+</script>

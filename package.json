@@ -10,8 +10,8 @@
     "prepare": "wxt prepare",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test --project local",
-    "e2e:live": "playwright test --project live",
+    "e2e": "playwright test --project=local",
+    "e2e:live": "playwright test --project=live",
     "check:comments": "node scripts/no-comments.ts"
   },
   "devDependencies": {

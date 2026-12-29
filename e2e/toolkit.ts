@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { chromium, expect, test as base, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { chromium, expect, test as base, type BrowserContext, type FrameLocator, type Page, type Worker } from '@playwright/test';
 import { startFixtureServer } from './fixtures/server';
 
 const EXTENSION = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
@@ -10,6 +10,7 @@ type TestFixtures = {
   context: BrowserContext;
   background: Worker;
   openPopup(page: Page): Promise<Page>;
+  play(page: Page, selector?: string): Promise<void>;
 };
 
 export const test = base.extend<TestFixtures, { sites: Sites }>({
@@ -34,11 +35,31 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
         '--mute-audio',
       ],
     });
+    const pageErrors: string[] = [];
+    context.on('weberror', (error) => pageErrors.push(String(error.error().stack)));
     await use(context);
     await context.close();
+    expect(pageErrors).toEqual([]);
   },
   background: async ({ context }, use) => {
     await use(context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker')));
+  },
+  play: async ({ background }, use) => {
+    await use(async (page, selector = 'video') => {
+      await page.locator(selector).evaluate((video: HTMLVideoElement) => video.play());
+      await page.bringToFront();
+      await expect
+        .poll(() =>
+          background.evaluate(async () => {
+            const [tab] = await chrome.tabs.query({ active: true });
+            if (tab?.id === undefined) return null;
+            const key = `focus:${tab.id}`;
+            const stored = (await chrome.storage.session.get(key))[key];
+            return typeof stored === 'number' ? stored : null;
+          }),
+        )
+        .not.toBeNull();
+    });
   },
   openPopup: async ({ context, background }, use) => {
     await use(async (page) => {
@@ -56,5 +77,8 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
     });
   },
 });
+
+export const speedOf = (page: Page | FrameLocator, selector = 'video'): Promise<number> =>
+  page.locator(selector).evaluate((video: HTMLVideoElement) => video.playbackRate);
 
 export { expect };

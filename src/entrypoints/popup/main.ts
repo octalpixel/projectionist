@@ -1,1 +1,3 @@
-document.body.textContent = 'ok';
+import { openPopup } from '../../popup/popup';
+
+void openPopup();

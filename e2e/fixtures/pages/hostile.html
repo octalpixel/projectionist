@@ -1,0 +1,18 @@
+<!doctype html>
+<title>Hostile</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<script>
+  'use strict';
+  const fail = () => {
+    throw new Error('The extension used a replaced built-in');
+  };
+  window.CustomEvent = fail;
+  window.addEventListener = fail;
+  window.dispatchEvent = fail;
+  JSON.parse = fail;
+  JSON.stringify = fail;
+  const nativeMap = Array.prototype.map;
+  Array.prototype.map = function polyfill(...args) {
+    return nativeMap.apply(this, args);
+  };
+</script>

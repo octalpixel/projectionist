@@ -33,6 +33,36 @@ Files in `src/entrypoints` only connect these parts.
 - **Removed frames.** A removed frame cannot reliably say goodbye. When a message to the focused frame fails, the background clears the focus.
 - **Worker sleep.** Chrome stops the background worker when it is idle. All its state is in `chrome.storage`.
 
+## Finding media (`src/video`)
+
+- The page script runs before all page code, so it needs no MutationObserver. It listens for media events in the capture phase on `document` and on each shadow root. Media events do not cross shadow roots.
+- It wraps `attachShadow` and `HTMLMediaElement.prototype.play` in a `Proxy`. This finds closed roots, late roots and `new Audio()`. A closed declarative shadow root stays hidden.
+- The active media is the last one played or pressed. Muted media that starts by itself does not replace media that is playing. Live streams from `MediaStream` and decorative loops are ignored.
+- An event from inside a closed shadow root shows only the host. `focusedElement()` therefore looks through the known roots to find out if the user is typing.
+
+## Settings
+
+- The background stores only what the user chose for a site, and adds the defaults when it reads. A new setting needs no change to stored data.
+- The page script owns the live value and sends each change. The background does not echo a save to the sender: an old echo would overwrite a newer value when the user presses a key quickly.
+- Reads and writes run in one queue, so a read never misses a save that is waiting.
+
+## Speed (`src/speed`)
+
+- A saved speed of `null` means that the user has no opinion, and then the site controls the speed.
+- A `ratechange` that differs from the saved speed has one of three causes:
+  1. A pointer or key is down: the change is temporary, for example YouTube's hold for 2x. It is ignored.
+  2. The user just used the page, away from the media, and the media did not load, play or seek since: the user chose a speed in the site's menu. It is saved.
+  3. Anything else is a reset by the site. It is corrected, at most four times in three seconds, until the user acts or new media loads.
+- From the second correction, the page does not see the event. A page that always resets the speed then has nothing to react to.
+- macOS sends no `keyup` for a key pressed with Cmd, so keys with a modifier never count as held.
+- Shortcuts register before the gesture tracking. A handled shortcut is therefore never seen as a gesture.
+
+## Page safety
+
+- `src/shared/natives.ts` keeps the built-ins that connect the page script to the relay. A page may replace them later. Never lock or change other built-ins, because sites load polyfills.
+- The overlay uses the top layer and a constructed stylesheet. A page's content security policy can block a `<style>` element, but not a constructed stylesheet.
+- Writing `currentTime` breaks Netflix. If its player is not found, seeking does nothing.
+
 ## YouTube audio tracks (checked live on 2026-12-30)
 
 - `#movie_player` has `getAvailableAudioTracks()`, `getAudioTrack()` and `setAudioTrack(track)`.

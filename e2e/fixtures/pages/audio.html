@@ -1,0 +1,10 @@
+<!doctype html>
+<title>Detached audio</title>
+<button id="start" type="button">Start</button>
+<script>
+  document.getElementById('start').addEventListener('click', () => {
+    const audio = new Audio('/media/plain.mp4');
+    window.media = audio;
+    void audio.play();
+  });
+</script>

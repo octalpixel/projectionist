@@ -1,0 +1,13 @@
+<!doctype html>
+<title>Closed shadow</title>
+<div id="host"></div>
+<script>
+  const root = document.getElementById('host').attachShadow({ mode: 'closed' });
+  const video = document.createElement('video');
+  video.id = 'video';
+  video.src = '/media/plain.mp4';
+  video.controls = true;
+  video.width = 640;
+  root.append(video);
+  window.media = video;
+</script>

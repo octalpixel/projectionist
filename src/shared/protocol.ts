@@ -59,6 +59,12 @@ export const ToBackgroundSchema = v.variant('type', [
   }),
 ]);
 
+export const TabViewSchema = v.strictObject({
+  site: v.string(),
+  prefs: PrefsSchema,
+  snapshot: v.nullable(SnapshotSchema),
+});
+
 export type Command = v.InferOutput<typeof CommandSchema>;
 export type Snapshot = v.InferOutput<typeof SnapshotSchema>;
 export type Focus = v.InferOutput<typeof FocusSchema>;
@@ -68,8 +74,4 @@ export type ToFrame = v.InferOutput<typeof ToFrameSchema>;
 export type ToBackground = v.InferOutput<typeof ToBackgroundSchema>;
 
 export type FrameWelcome = { frameId: number; focusedFrameId: number | null; prefs: Prefs };
-export type TabView = {
-  site: string;
-  prefs: Prefs;
-  snapshot: Snapshot | null;
-};
+export type TabView = v.InferOutput<typeof TabViewSchema>;
