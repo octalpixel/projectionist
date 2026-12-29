@@ -1,12 +1,20 @@
+import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect, test as base, type BrowserContext, type FrameLocator, type Page, type Worker } from '@playwright/test';
 import { startFixtureServer } from './fixtures/server';
 
 const EXTENSION = join(import.meta.dirname, '..', '.output', 'chrome-mv3');
 
+const extensionId = (directory: string): string => {
+  const hash = createHash('sha256').update(realpathSync(directory)).digest('hex').slice(0, 32);
+  return Array.from(hash, (digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join('');
+};
+
 type Sites = { url(path: string): string; otherUrl(path: string): string };
 
 type TestFixtures = {
+  autoplay: boolean;
   context: BrowserContext;
   background: Worker;
   openPopup(page: Page): Promise<Page>;
@@ -25,14 +33,16 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
     },
     { scope: 'worker' },
   ],
-  context: async ({}, use) => {
+  autoplay: [true, { option: true }],
+  context: async ({ autoplay }, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       args: [
         `--disable-extensions-except=${EXTENSION}`,
         `--load-extension=${EXTENSION}`,
-        '--autoplay-policy=no-user-gesture-required',
+        ...(autoplay ? ['--autoplay-policy=no-user-gesture-required'] : []),
         '--mute-audio',
+        `--allowlisted-extension-id=${extensionId(EXTENSION)}`,
       ],
     });
     const pageErrors: string[] = [];
@@ -61,9 +71,10 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
         .not.toBeNull();
     });
   },
-  openPopup: async ({ context, background }, use) => {
+  openPopup: async ({ context }, use) => {
     await use(async (page) => {
       await page.bringToFront();
+      const background = context.serviceWorkers().at(-1) ?? (await context.waitForEvent('serviceworker'));
       const tab = await background.evaluate(async () => {
         const [active] = await chrome.tabs.query({ active: true });
         return active;

@@ -64,6 +64,18 @@ Files in `src/entrypoints` only connect these parts.
 - The overlay uses the top layer and a constructed stylesheet. A page's content security policy can block a `<style>` element, but not a constructed stylesheet.
 - Writing `currentTime` breaks Netflix. If its player is not found, seeking does nothing.
 
+## Sound (`src/sound`)
+
+- Boost and voice boost are saved for each site. Neutral means boost 1 and voice boost off. Media is connected to a graph only when the level is not neutral. After that it stays connected, and a neutral level sends the source straight to the output.
+- `createMediaElementSource` on cross-origin media without CORS gives silence and cannot be undone. `captureStream()` throws for such media, so it is the safety check for `http`, `https` and `file` sources. Chrome knows the answer only after `loadedmetadata`. A check before that passes for every source, so media is never connected earlier. `blob:` and stream sources are safe.
+- A second `createMediaElementSource` call for one element throws `InvalidStateError`. Then the page owns the sound.
+- A graph in a suspended `AudioContext` is silent, so media waits until the context runs. A trusted click or key resumes it.
+- `Snapshot.soundRoute` tells the popup what to say: `page` works, `waiting` needs a click, `tab` needs tab capture, and `silent` is connected media that then loaded unsafe media. Only a page reload repairs the last one.
+- The limiter lets fast peaks through, so a soft clip after it keeps the output inside ±1. Below that, 2x boost is 2x.
+- Tab capture mutes the tab, and the offscreen page plays its sound through the same graph. Page boost is neutral during a capture, so sound is not boosted twice.
+- `storage.session` holds one `capture:<tabId>` entry with the site for each capture. All capture work runs in one queue. `getCapturedTabs()` is not used, because it still lists a stopped capture.
+- Fullscreen in a captured tab fills only the tab, so its window goes to fullscreen too and returns to its old state after that.
+
 ## Audio tracks (`src/tracks`)
 
 - A saved `audio` of `null` means that the user has never picked, and then the site controls the track.

@@ -45,8 +45,9 @@ export function startRelay(): void {
     page.send({ type: 'focus', focus });
   };
 
-  void welcomed.then(({ prefs, focusedFrameId }) => {
+  void welcomed.then(({ prefs, focusedFrameId, captured }) => {
     page.send({ type: 'prefs', prefs });
+    page.send({ type: 'captured', captured });
     return sendFocus(focusedFrameId);
   });
 
@@ -58,6 +59,9 @@ export function startRelay(): void {
         return false;
       case 'frame.focus':
         void sendFocus(message.frameId);
+        return false;
+      case 'frame.captured':
+        page.send({ type: 'captured', captured: message.captured });
         return false;
       case 'frame.run': {
         const id = nextId++;

@@ -1,5 +1,9 @@
 import * as v from 'valibot';
-import { PrefsPatchSchema, PrefsSchema, SpeedSchema, type Prefs } from './prefs';
+import { BoostSchema, PrefsPatchSchema, PrefsSchema, SpeedSchema, type Prefs } from './prefs';
+
+const SoundRouteSchema = v.picklist(['page', 'waiting', 'tab', 'silent']);
+
+const SoundLevelSchema = v.strictObject({ boost: BoostSchema, voice: v.boolean() });
 
 export const TrackSchema = v.strictObject({
   id: v.pipe(v.string(), v.minLength(1)),
@@ -27,6 +31,7 @@ export const CommandSchema = v.variant('type', [
 
 export const SnapshotSchema = v.strictObject({
   speed: v.number(),
+  soundRoute: SoundRouteSchema,
   tracks: v.nullable(TrackListSchema),
   trackError: v.boolean(),
 });
@@ -36,6 +41,7 @@ export const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);
 export const ToPageSchema = v.variant('type', [
   v.strictObject({ type: v.literal('prefs'), prefs: PrefsSchema }),
   v.strictObject({ type: v.literal('focus'), focus: FocusSchema }),
+  v.strictObject({ type: v.literal('captured'), captured: v.boolean() }),
   v.strictObject({ type: v.literal('run'), id: v.number(), command: v.nullable(CommandSchema) }),
 ]);
 
@@ -53,6 +59,7 @@ export const FromPageSchema = v.variant('type', [
 export const ToFrameSchema = v.variant('type', [
   v.strictObject({ type: v.literal('frame.prefs'), prefs: PrefsSchema }),
   v.strictObject({ type: v.literal('frame.focus'), frameId: v.nullable(v.number()) }),
+  v.strictObject({ type: v.literal('frame.captured'), captured: v.boolean() }),
   v.strictObject({ type: v.literal('frame.run'), command: v.nullable(CommandSchema) }),
 ]);
 
@@ -72,14 +79,31 @@ export const ToBackgroundSchema = v.variant('type', [
     tabId: v.number(),
     patch: PrefsPatchSchema,
   }),
+  v.strictObject({ type: v.literal('popup.capture'), tabId: v.number() }),
+  v.strictObject({ type: v.literal('popup.release'), tabId: v.number() }),
+]);
+
+export const ToOffscreenSchema = v.variant('type', [
+  v.strictObject({
+    type: v.literal('offscreen.start'),
+    tabId: v.number(),
+    streamId: v.string(),
+    level: SoundLevelSchema,
+  }),
+  v.strictObject({ type: v.literal('offscreen.level'), tabId: v.number(), level: SoundLevelSchema }),
+  v.strictObject({ type: v.literal('offscreen.stop'), tabId: v.number() }),
 ]);
 
 export const TabViewSchema = v.strictObject({
   site: v.string(),
   prefs: PrefsSchema,
   snapshot: v.nullable(SnapshotSchema),
+  captured: v.boolean(),
 });
 
+export type SoundRoute = v.InferOutput<typeof SoundRouteSchema>;
+export type SoundLevel = v.InferOutput<typeof SoundLevelSchema>;
+export type ToOffscreen = v.InferOutput<typeof ToOffscreenSchema>;
 export type Track = v.InferOutput<typeof TrackSchema>;
 export type TrackList = v.InferOutput<typeof TrackListSchema>;
 export type Command = v.InferOutput<typeof CommandSchema>;
@@ -90,5 +114,10 @@ export type FromPage = v.InferOutput<typeof FromPageSchema>;
 export type ToFrame = v.InferOutput<typeof ToFrameSchema>;
 export type ToBackground = v.InferOutput<typeof ToBackgroundSchema>;
 
-export type FrameWelcome = { frameId: number; focusedFrameId: number | null; prefs: Prefs };
+export type FrameWelcome = {
+  frameId: number;
+  focusedFrameId: number | null;
+  prefs: Prefs;
+  captured: boolean;
+};
 export type TabView = v.InferOutput<typeof TabViewSchema>;

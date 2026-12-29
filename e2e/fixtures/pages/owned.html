@@ -1,0 +1,7 @@
+<!doctype html>
+<title>Page owns audio</title>
+<video id="video" src="/media/plain.mp4" controls width="640"></video>
+<script>
+  const context = new AudioContext();
+  context.createMediaElementSource(document.getElementById('video')).connect(context.destination);
+</script>

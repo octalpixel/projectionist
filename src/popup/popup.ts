@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import type { PrefsPatch } from '../shared/prefs';
 import { TabViewSchema, type Command, type TabView, type ToBackground } from '../shared/protocol';
+import { soundPanel } from '../sound/panel';
 import { speedPanel } from '../speed/panel';
 import { tracksPanel } from '../tracks/panel';
 import './popup.css';
@@ -48,7 +49,9 @@ export async function openPopup(): Promise<void> {
 
   const run = (command: Command): void => void ask({ type: 'popup.run', tabId, command });
   const save = (patch: PrefsPatch): void => void ask({ type: 'popup.save', tabId, patch });
-  const panels = [speedPanel(run), tracksPanel(run, save)];
+  const capture = (): void => void ask({ type: 'popup.capture', tabId });
+  const release = (): void => void ask({ type: 'popup.release', tabId });
+  const panels = [speedPanel(run), soundPanel({ save, capture, release }), tracksPanel(run, save)];
   find('main', HTMLElement).append(...panels.map((panel) => panel.element));
   power.addEventListener('change', () => save({ enabled: power.checked }));
 

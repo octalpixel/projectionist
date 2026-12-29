@@ -11,23 +11,16 @@ import {
   type ToFrame,
 } from '../shared/protocol';
 import { readPrefs, savePrefs } from './site-prefs';
+import { captureTab, isCaptured, releaseTab, updateCaptureLevel, watchCaptures } from './tab-capture';
 import { focusedFrame, setFocusedFrame } from './tab-focus';
+import { broadcast, siteOf, siteOfTab } from './tabs';
 
 type Frame = { tabId: number; frameId: number; site: string };
-
-const siteOf = (tab: chrome.tabs.Tab): string => {
-  const url = new URL(tab.url ?? 'about:blank');
-  return url.hostname || url.protocol;
-};
 
 const frameOf = (sender: chrome.runtime.MessageSender): Frame => {
   const { tab, frameId } = sender;
   if (tab?.id === undefined || frameId === undefined) throw new Error('Message has no source frame');
-  return { tabId: tab.id, frameId, site: siteOf(tab) };
-};
-
-const broadcast = async (tabId: number, message: ToFrame): Promise<void> => {
-  await chrome.tabs.sendMessage(tabId, message).catch(() => undefined);
+  return { tabId: tab.id, frameId, site: siteOf(tab.url) };
 };
 
 async function moveFocus(tabId: number, frameId: number | null): Promise<void> {
@@ -47,14 +40,19 @@ async function runInFocusedFrame(tabId: number, command: Command | null): Promis
 }
 
 async function viewTab(tabId: number, command: Command | null): Promise<TabView> {
-  const site = siteOf(await chrome.tabs.get(tabId));
+  const site = await siteOfTab(tabId);
   const snapshot = await runInFocusedFrame(tabId, command);
-  return { site, prefs: await readPrefs(site), snapshot };
+  return { site, prefs: await readPrefs(site), snapshot, captured: await isCaptured(tabId) };
 }
 
 async function welcome({ tabId, frameId, site }: Frame): Promise<FrameWelcome> {
   if (frameId === 0) await moveFocus(tabId, null);
-  return { frameId, focusedFrameId: await focusedFrame(tabId), prefs: await readPrefs(site) };
+  return {
+    frameId,
+    focusedFrameId: await focusedFrame(tabId),
+    prefs: await readPrefs(site),
+    captured: await isCaptured(tabId),
+  };
 }
 
 async function reportActive({ tabId, frameId }: Frame, active: boolean): Promise<void> {
@@ -63,9 +61,9 @@ async function reportActive({ tabId, frameId }: Frame, active: boolean): Promise
 }
 
 async function saveForTab(tabId: number, patch: PrefsPatch): Promise<TabView> {
-  const site = siteOf(await chrome.tabs.get(tabId));
-  const prefs = await savePrefs(site, patch);
+  const prefs = await savePrefs(await siteOfTab(tabId), patch);
   await broadcast(tabId, { type: 'frame.prefs', prefs });
+  await updateCaptureLevel(tabId);
   return viewTab(tabId, null);
 }
 
@@ -87,6 +85,12 @@ async function handle(message: ToBackground, sender: chrome.runtime.MessageSende
       return viewTab(message.tabId, message.command);
     case 'popup.save':
       return saveForTab(message.tabId, message.patch);
+    case 'popup.capture':
+      await captureTab(message.tabId);
+      return viewTab(message.tabId, null);
+    case 'popup.release':
+      await releaseTab(message.tabId);
+      return viewTab(message.tabId, null);
   }
 }
 
@@ -99,4 +103,5 @@ export function startRouter(): void {
     return true;
   });
   chrome.tabs.onRemoved.addListener((tabId) => void setFocusedFrame(tabId, null));
+  watchCaptures();
 }

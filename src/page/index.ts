@@ -11,6 +11,7 @@ import {
   type Snapshot,
   type ToPage,
 } from '../shared/protocol';
+import { createPageSound } from '../sound';
 import { createSpeedControl, formatSpeed } from '../speed';
 import { createTracks } from '../tracks';
 import { trackMedia } from '../video';
@@ -37,10 +38,12 @@ export function startPage(): void {
   });
 
   const speed = createSpeedControl(store);
+  const sound = createPageSound(store);
   const tracks = createTracks(store);
   const tracker = trackMedia({
     found: (media) => {
       speed.attach(media);
+      sound.attach(media);
       tracks.attach(media);
     },
     activeChanged: (media) => relay?.send({ type: 'active', active: media !== null }),
@@ -77,7 +80,12 @@ export function startPage(): void {
         if (badge) showBadge(media, badge);
       }
     }
-    return { speed: media.playbackRate, tracks: tracks.read(media), trackError };
+    return {
+      speed: media.playbackRate,
+      soundRoute: sound.routeOf(media),
+      tracks: tracks.read(media),
+      trackError,
+    };
   }
 
   acceptChannel<FromPage, ToPage>(
@@ -87,11 +95,14 @@ export function startPage(): void {
         case 'prefs':
           prefs = message.prefs;
           speed.prefsChanged(tracker.all());
+          sound.prefsChanged(tracker.all());
           tracks.prefsChanged(tracker.all());
           return;
         case 'focus':
           focus = message.focus;
           return;
+        case 'captured':
+          return sound.capturedChanged(message.captured, tracker.all());
         case 'run':
           void run(message.command).then((snapshot) => {
             relay?.send({ type: 'ran', id: message.id, snapshot });
