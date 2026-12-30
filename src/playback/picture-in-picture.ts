@@ -6,7 +6,7 @@ export function isInPictureInPicture(media: HTMLMediaElement): boolean {
 }
 
 export async function togglePictureInPicture(media: HTMLMediaElement): Promise<Outcome> {
-  if (!(media instanceof HTMLVideoElement)) return null;
+  if (!(media instanceof HTMLVideoElement) || media.readyState === HTMLMediaElement.HAVE_NOTHING) return null;
   if (isInPictureInPicture(media)) {
     await document.exitPictureInPicture();
     return null;

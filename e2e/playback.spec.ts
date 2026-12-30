@@ -141,6 +141,18 @@ test('each frame step shows the neighbor of the visible frame', async ({ context
   }
 });
 
+test('frame step works on a video that the page may not read', async ({ context, sites, play }) => {
+  const page = await context.newPage();
+  await page.goto(sites.url(`tone.html?src=${sites.otherUrl('media/plain.mp4')}`));
+  await play(page);
+  await recordFrames(page);
+  await pauseAt(page, 1.01);
+  for (const [key, frame] of [['.', 26], ['.', 27], ['.', 28], [',', 27], [',', 26]] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(async () => Math.round((await lastFrame(page)) * 25)).toBe(frame);
+  }
+});
+
 test('a screenshot saves the picture at the size of the video', async ({ context, sites, play, openPopup }) => {
   const page = await context.newPage();
   await page.goto(sites.url('single.html'));

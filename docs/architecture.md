@@ -112,7 +112,7 @@ Files in `src/entrypoints` only connect these parts.
 - `requestPictureInPicture()` needs a recent user action in the video's own frame. Chrome passes the popup's click on with a message only when the popup sends it straight to that frame. The background loses it. So the popup sends all commands straight to the focused frame. A shortcut that is forwarded from another frame has no user action, and the user is told to click the video.
 - Playwright's `evaluate` counts as a user action in the page. A test about user actions must first wait until `navigator.userActivation.isActive` is false.
 - A loop runs code on each frame only while a complete loop exists. `timeupdate` also checks it, because frame callbacks stop in a hidden tab. A seek more than 0.5 s outside the loop ends it, and so does new media.
-- After a pause, the visible frame can be one ahead of `currentTime`. Frame step starts from the timestamp of `new VideoFrame(video)`, which is the visible frame. Media that the page may not read throws `SecurityError`; then a seek to `currentTime` makes the two agree.
+- After a pause, the visible frame can be one ahead of `currentTime`. Frame step starts from the timestamp of `new VideoFrame(video)`, which is the visible frame. Media that the page may not read (another origin, or protected) throws; then a seek by 0.1 ms draws the frame again and reports it. A seek to exactly `currentTime` draws nothing.
 - One step back seeks to just before the start of the visible frame. One step forward uses the length of the last step. The first step moves forward in parts of 1/120 s until another frame shows.
 - A screenshot of media with `mediaKeys` would be black, so nothing is saved. A tainted canvas means that the site blocks screenshots.
 

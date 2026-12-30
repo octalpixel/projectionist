@@ -3,6 +3,7 @@ import { isNetflix } from '../sites/netflix';
 import { seekTo } from './seek';
 
 const PAST_EDGE_S = 0.001;
+const REDRAW_S = 0.0001;
 const PROBE_S = 1 / 120;
 const LONGEST_FRAME_S = 0.25;
 const PRESENT_LIMIT_MS = 150;
@@ -27,8 +28,8 @@ const visibleFrame = async (video: HTMLVideoElement): Promise<number> => {
     frame.close();
     return frame.timestamp / 1_000_000;
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
-    return (await showFrame(video, video.currentTime)) ?? video.currentTime;
+    if (!(error instanceof DOMException)) throw error;
+    return (await showFrame(video, video.currentTime + REDRAW_S)) ?? video.currentTime;
   }
 };
 
