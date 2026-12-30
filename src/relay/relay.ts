@@ -19,7 +19,8 @@ export function startRelay(): void {
   let active = false;
   let saved: Promise<void> = Promise.resolve();
 
-  const welcomed = tell<FrameWelcome>({ to: 'background', type: 'frame.ready' });
+  const enter = (): Promise<FrameWelcome> => tell({ to: 'background', type: 'frame.ready' });
+  let welcomed = enter();
 
   const page = openChannel<ToPage, FromPage>(FromPageSchema, (message) => {
     switch (message.type) {
@@ -45,11 +46,20 @@ export function startRelay(): void {
     page.send({ type: 'focus', focus });
   };
 
-  void welcomed.then(({ prefs, focusedFrameId, captured }) => {
+  const applyWelcome = async (): Promise<void> => {
+    const { prefs, focusedFrameId, captured } = await welcomed;
     page.send({ type: 'prefs', prefs });
     page.send({ type: 'captured', captured });
-    return sendFocus(focusedFrameId);
-  });
+    await sendFocus(focusedFrameId);
+  };
+
+  const restore = async (): Promise<void> => {
+    welcomed = enter();
+    await applyWelcome();
+    if (active) await tell({ to: 'background', type: 'frame.active', active });
+  };
+
+  void applyWelcome();
 
   listenTo('frame', ToFrameSchema, (message, _sender, respond) => {
     switch (message.type) {
@@ -72,6 +82,6 @@ export function startRelay(): void {
   });
 
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) void tell({ to: 'background', type: 'frame.active', active });
+    if (event.persisted) void restore();
   });
 }

@@ -146,3 +146,41 @@ test('a zoomed video stays visible when the element around it has no height', as
   await page.bringToFront();
   expect(edges(await brightnessGrid(page, '#player'))).toBeGreaterThan(30);
 });
+
+test('a picture change on a video without a player around it leaves the page scrollable', async ({
+  context,
+  sites,
+  play,
+  openPopup,
+}) => {
+  const page = await context.newPage();
+  await page.goto(sites.url('single.html'));
+  await page.evaluate(() => {
+    document.body.style.height = '5000px';
+  });
+  await play(page);
+  const popup = await openPopup(page);
+  await openPicture(popup);
+  await popup.getByRole('slider', { name: 'Zoom' }).fill('1.5');
+  await expect(popup.getByRole('button', { name: 'Reset picture' })).toBeVisible();
+  await page.bringToFront();
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+});
+
+test('Fill on a hidden video keeps the popup working', async ({ context, sites, play, openPopup }) => {
+  const page = await context.newPage();
+  await page.goto(sites.url('picture.html'));
+  await play(page);
+  await page.locator('#player').evaluate((player: HTMLElement) => {
+    player.style.display = 'none';
+  });
+  const popup = await openPopup(page);
+  await openPicture(popup);
+  await popup.getByRole('button', { name: 'Fill the player' }).click();
+  await expect(popup.getByRole('slider', { name: 'Zoom' })).toHaveValue('1');
+  await popup.getByRole('button', { name: '1.25×' }).click();
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.playbackRate)).toBe(1.25);
+  await expect((await openPopup(page)).getByRole('heading', { level: 1 })).toHaveText('127.0.0.1');
+});

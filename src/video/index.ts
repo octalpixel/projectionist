@@ -70,6 +70,9 @@ export function trackMedia(events: {
     listen(root, 'play', ({ target }) => {
       if (target instanceof HTMLMediaElement) played(target);
     });
+    listen(root, 'volumechange', ({ target }) => {
+      if (target instanceof HTMLMediaElement && !known.has(target) && isPlaying(target)) played(target);
+    });
   };
 
   const watchDeclaredRoots = (parent: Document | ShadowRoot): void => {

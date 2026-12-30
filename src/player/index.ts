@@ -3,9 +3,11 @@ import { readSubtitleFile } from '../subtitles';
 import { publishPlayer } from '../tracks';
 import { subtitlesFor, subtitlesIn, videosIn } from './files';
 import { openFile, UnplayableFile } from './open-file';
-import { keyOf, positionOf, savePosition } from './positions';
+import { positionOf, savePosition } from './positions';
 import { openStream } from './stream';
 import { createView, type QueueItem } from './view';
+
+const DAMAGED = 'This file is damaged.';
 
 export function startPlayer(run: (command: Command) => Promise<unknown>): void {
   let queue: QueueItem[] = [];
@@ -69,11 +71,12 @@ export function startPlayer(run: (command: Command) => Promise<unknown>): void {
   };
 
   async function start(item: QueueItem, signal: AbortSignal): Promise<void> {
+    const damaged = () => skip(item, DAMAGED);
     const media = await openFile(item.file);
     if (signal.aborted) return;
     video.addEventListener('play', () => void loadSubtitles(item, signal), { signal, once: true });
-    video.addEventListener('error', () => skip(item, 'Chrome cannot play this file.'), { signal });
-    const stream = await openStream(video, media, positionOf(item.file), signal);
+    video.addEventListener('error', damaged, { signal });
+    const stream = await openStream(video, media, positionOf(item.file), damaged, signal);
     if (!stream) return;
     const tracks = () =>
       media.sounds.map(({ language, title }, index) => ({
@@ -82,7 +85,7 @@ export function startPlayer(run: (command: Command) => Promise<unknown>): void {
         active: index === stream.currentSound(),
         choose: () => stream.chooseSound(index),
       }));
-    publishPlayer(video, { videoKey: keyOf(item.file), tracks }, signal);
+    publishPlayer(video, { videoKey: crypto.randomUUID(), tracks }, signal);
   }
 
   async function play(item: QueueItem | null): Promise<void> {
@@ -97,8 +100,7 @@ export function startPlayer(run: (command: Command) => Promise<unknown>): void {
     if (!item) return;
     item.problem = '';
     await start(item, signal).catch((error: unknown) => {
-      if (!(error instanceof UnplayableFile)) throw error;
-      if (!signal.aborted) skip(item, error.message);
+      if (!signal.aborted) skip(item, error instanceof UnplayableFile ? error.message : DAMAGED);
     });
   }
 

@@ -16,13 +16,19 @@ const windowKey = (tabId: number) => `window:${tabId}`;
 
 const readSession = async (key: string): Promise<unknown> => (await chrome.storage.session.get(key))[key];
 
-const tellOffscreen = (message: ToOffscreen): Promise<void> => chrome.runtime.sendMessage(message);
+const tellOffscreen = (message: ToOffscreen): Promise<boolean> => chrome.runtime.sendMessage(message);
 
 const hasOffscreenPage = async (): Promise<boolean> =>
   (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0;
 
 export const isCaptured = async (tabId: number): Promise<boolean> =>
   (await readSession(captureKey(tabId))) !== undefined;
+
+const closeUnusedOffscreenPage = async (): Promise<void> => {
+  const stored = Object.keys(await chrome.storage.session.get(null));
+  if (stored.some((key) => key.startsWith(CAPTURE))) return;
+  if (await hasOffscreenPage()) await chrome.offscreen.closeDocument();
+};
 
 export const captureTab = (tabId: number): Promise<void> =>
   inOrder(async () => {
@@ -36,13 +42,14 @@ export const captureTab = (tabId: number): Promise<void> =>
         justification: 'Play the boosted sound of a captured tab.',
       });
     }
-    await tellOffscreen({
+    const started = await tellOffscreen({
       to: 'offscreen',
       type: 'offscreen.start',
       tabId,
       streamId,
       level: levelOf(await readPrefs(site)),
     });
+    if (!started) return closeUnusedOffscreenPage();
     await chrome.storage.session.set({ [captureKey(tabId)]: site });
     await broadcast(tabId, { to: 'frame', type: 'frame.captured', captured: true });
   });
@@ -50,11 +57,10 @@ export const captureTab = (tabId: number): Promise<void> =>
 export const releaseTab = (tabId: number): Promise<void> =>
   inOrder(async () => {
     if (!(await isCaptured(tabId))) return;
-    await tellOffscreen({ to: 'offscreen', type: 'offscreen.stop', tabId });
+    if (await hasOffscreenPage()) await tellOffscreen({ to: 'offscreen', type: 'offscreen.stop', tabId });
     await chrome.storage.session.remove(captureKey(tabId));
     await broadcast(tabId, { to: 'frame', type: 'frame.captured', captured: false });
-    const stored = Object.keys(await chrome.storage.session.get(null));
-    if (!stored.some((key) => key.startsWith(CAPTURE))) await chrome.offscreen.closeDocument();
+    await closeUnusedOffscreenPage();
   });
 
 export const updateCaptureLevel = (tabId: number): Promise<void> =>

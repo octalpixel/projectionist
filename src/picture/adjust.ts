@@ -22,7 +22,7 @@ export function adjust(video: HTMLVideoElement, { zoom, mirror, brightness }: Pi
   const clip = (): void => {
     player?.removeAttribute(clipped);
     player = playerOf(video);
-    if (player !== video) player.setAttribute(clipped, '');
+    if (zoom > 1 && player !== video) player.setAttribute(clipped, '');
   };
 
   root.adoptedStyleSheets.push(sheet);

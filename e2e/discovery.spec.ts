@@ -119,3 +119,18 @@ test('replaced built-ins do not break speed control', async ({ context, sites, p
   await page.keyboard.press('d');
   await expect.poll(() => speedOf(page)).toBe(1.1);
 });
+
+test('a decorative loop becomes active when the page turns on its sound', async ({ context, sites }) => {
+  const page = await context.newPage();
+  await page.goto(sites.url('decorative.html'));
+  await page.waitForFunction(() => document.querySelector('video')!.currentTime > 0.3);
+  await page.locator('video').evaluate((video: HTMLVideoElement) => {
+    video.muted = false;
+  });
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('g');
+      return speedOf(page);
+    })
+    .toBe(1.8);
+});

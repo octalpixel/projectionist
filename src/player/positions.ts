@@ -7,7 +7,7 @@ const END = 0.95;
 
 const PositionsSchema = v.array(v.strictObject({ key: v.string(), time: v.number(), duration: v.number() }));
 
-export const keyOf = ({ name, size, lastModified }: File): string => `${name}\n${size}\n${lastModified}`;
+const keyOf = ({ name, size, lastModified }: File): string => `${name}\n${size}\n${lastModified}`;
 
 const readAll = (): v.InferOutput<typeof PositionsSchema> =>
   v.parse(PositionsSchema, JSON.parse(localStorage.getItem(KEY) ?? '[]'));

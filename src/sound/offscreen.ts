@@ -30,7 +30,13 @@ export function startOffscreenSound(): void {
   };
 
   listenTo('offscreen', ToOffscreenSchema, (message, _sender, respond) => {
-    void run(message).finally(() => respond());
+    void run(message).then(
+      () => respond(true),
+      (error: unknown) => {
+        respond(false);
+        throw error;
+      },
+    );
     return true;
   });
 }

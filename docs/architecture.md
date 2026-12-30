@@ -16,6 +16,8 @@ Popup ── settings, view ──► Background ──► Relay (isolated) ─�
 | Page script | `src/page`, feature folders | Finds videos and changes them. It runs in the page's world because YouTube, Netflix and web players expose their controls only there. It has no extension access. |
 | Relay | `src/relay` | Connects the page script to the background. It holds no video logic. |
 | Background | `src/background` | The only writer of saved settings. It knows which frame has the active video in each tab. |
+| Offscreen page | `src/sound/offscreen.ts` | Plays the boosted sound of a captured tab. A background worker cannot play sound. |
+| Player page | `src/player` | Plays local files in a queue. It runs the page script and the relay itself. |
 | Popup | `src/popup` | Shows the active video's state. It sends commands to the focused frame and settings to the background. |
 
 Files in `src/entrypoints` only connect these parts.
@@ -31,14 +33,15 @@ Files in `src/entrypoints` only connect these parts.
 - **Private channel.** The page script and the relay both run before any page code. The page script listens first, then the relay sends it a random event name. Chrome runs the two scripts in manifest order, and WXT sorts them by file name, so `page` must stay before `relay`. `e2e/foundation.spec.ts` fails if this order breaks.
 - **Focus.** A tab has at most one active video. The background stores its frame ID and tells every frame whether focus is `here`, `elsewhere` or `none`. A frame handles shortcuts itself for `here` and forwards them for `elsewhere`.
 - **Startup order.** The relay reports an active video only after the background has registered the frame. Registering the top frame clears the tab's old focus, so the opposite order would lose the report.
-- **Removed frames.** A removed frame cannot reliably say goodbye. When a message to the focused frame fails, the background clears the focus.
+- **Removed frames.** A removed frame cannot reliably say goodbye. When a message to the focused frame fails, the background clears the focus. It also clears the focus when the focused frame loads a new page.
+- **Restored pages.** Chrome can restore a page when the user presses Back. That page missed every message sent meanwhile, so the relay asks for the settings, the capture state and the focus again. The test sends the `pageshow` event itself, because Playwright turns this cache off.
 - **Worker sleep.** Chrome stops the background worker when it is idle. All its state is in `chrome.storage`.
 
 ## Finding media (`src/video`)
 
 - The page script runs before all page code, so it needs no MutationObserver. It listens for media events in the capture phase on `document` and on each shadow root. Media events do not cross shadow roots.
 - It wraps `attachShadow` and `HTMLMediaElement.prototype.play` in a `Proxy`. This finds closed roots, late roots and `new Audio()`. A closed declarative shadow root stays hidden.
-- The active media is the last one played or pressed. Muted media that starts by itself does not replace media that is playing. Live streams from `MediaStream` and decorative loops are ignored.
+- The active media is the last one played or pressed. Muted media that starts by itself does not replace media that is playing. Live streams from `MediaStream` and decorative loops are ignored. A loop stops being decorative when the page turns on its sound, so `volumechange` is watched too.
 - An event from inside a closed shadow root shows only the host. `focusedElement()` therefore looks through the known roots to find out if the user is typing.
 
 ## Settings
@@ -68,13 +71,13 @@ Files in `src/entrypoints` only connect these parts.
 ## Sound (`src/sound`)
 
 - Boost and voice boost are saved for each site. Neutral means boost 1 and voice boost off. Media is connected to a graph only when the level is not neutral. After that it stays connected, and a neutral level sends the source straight to the output.
-- `createMediaElementSource` on cross-origin media without CORS gives silence and cannot be undone. `captureStream()` throws for such media, so it is the safety check for `http`, `https` and `file` sources. Chrome knows the answer only after `loadedmetadata`. A check before that passes for every source, so media is never connected earlier. `blob:` and stream sources are safe.
+- `createMediaElementSource` on cross-origin media without CORS gives silence and cannot be undone. `captureStream()` throws for such media, so it is the safety check for `http`, `https` and `file` sources. Chrome knows the answer only after `loadedmetadata`. A check before that passes for every source, so media is never connected earlier. `blob:` and stream sources are safe. Protected media through `blob:` is reported to work as well, but this is not checked on Netflix.
 - A second `createMediaElementSource` call for one element throws `InvalidStateError`. Then the page owns the sound.
 - A graph in a suspended `AudioContext` is silent, so media waits until the context runs. A trusted click or key resumes it.
 - `Snapshot.soundRoute` tells the popup what to say: `page` works, `waiting` needs a click, `tab` needs tab capture, and `silent` is connected media that then loaded unsafe media. Only a page reload repairs the last one.
 - The limiter lets fast peaks through, so a soft clip after it keeps the output inside ±1. Below that, 2x boost is 2x.
 - Tab capture mutes the tab, and the offscreen page plays its sound through the same graph. Page boost is neutral during a capture, so sound is not boosted twice.
-- `storage.session` holds one `capture:<tabId>` entry with the site for each capture. All capture work runs in one queue. `getCapturedTabs()` is not used, because it still lists a stopped capture.
+- `storage.session` holds one `capture:<tabId>` entry with the site for each capture. All capture work runs in one queue. The offscreen page can be gone, for example after a crash, so it is checked before a message is sent to it. `getCapturedTabs()` is not used, because it still lists a stopped capture.
 - Fullscreen in a captured tab fills only the tab, so its window goes to fullscreen too and returns to its old state after that.
 
 ## Audio tracks (`src/tracks`)
@@ -113,14 +116,14 @@ Files in `src/entrypoints` only connect these parts.
 - Playwright's `evaluate` counts as a user action in the page. A test about user actions must first wait until `navigator.userActivation.isActive` is false.
 - A loop runs code on each frame only while a complete loop exists. `timeupdate` also checks it, because frame callbacks stop in a hidden tab. A seek more than 0.5 s outside the loop ends it, and so does new media.
 - After a pause, the visible frame can be one ahead of `currentTime`. Frame step starts from the timestamp of `new VideoFrame(video)`, which is the visible frame. Media that the page may not read (another origin, or protected) throws; then a seek by 0.1 ms draws the frame again and reports it. A seek to exactly `currentTime` draws nothing.
-- One step back seeks to just before the start of the visible frame. One step forward uses the length of the last step. The first step moves forward in parts of 1/120 s until another frame shows.
+- One step back seeks to just before the start of the visible frame. One step forward uses the length of the last step in the same source. The first step moves forward in parts of 1/120 s until another frame shows.
 - A screenshot of media with `mediaKeys` would be black, so nothing is saved. A tainted canvas means that the site blocks screenshots.
 
 ## Picture (`src/picture`)
 
 - Zoom, mirror and brightness belong to one video. They are not saved. New media in the element, a reload, or turning the site off clears them.
 - Each adjusted video gets its own constructed style sheet in its root, matched by its own attribute. YouTube rewrites the `style` attribute on each resize, so inline styles would be lost. The `scale` property leaves the page's own `transform` alone. Undo removes the sheet and the attributes.
-- A zoomed video would cover the page around it, so the player box clips it. `playerOf` in `src/video` finds that box: the fullscreen element, or else the closest parent that has a size. YouTube and other sites put a parent without height around the video.
+- A zoomed video would cover the page around it, so the player box clips it while the zoom is above 1. `playerOf` in `src/video` finds that box: the fullscreen element, or else the closest parent that has a size. The page's `body` is never the player, because clipping it stops the page from scrolling; the video itself is used then. YouTube and other sites put a parent without height around the video.
 - Fill uses the smallest zoom that covers the player. It knows `object-fit`. Black bars that are part of the video file stay; the slider covers those.
 - Chrome limits a popup to 600 px in height. Tools for rare use are therefore in a fold.
 
@@ -139,9 +142,11 @@ Files in `src/entrypoints` only connect these parts.
 - `openFile` reads a file with Mediabunny and finds the tracks that Chrome can play. `openStream` copies their packets, without encoding, into fragmented MP4 for Media Source Extensions. A track that Chrome accepts only in WebM is copied into WebM. Picture and sound have their own buffer, so their containers can differ.
 - One stream lives as long as its file. A seek outside the buffer, or another audio track, only refills the buffers. A new MediaSource would fire `emptied`, and that ends the loop, the zoom and the subtitles.
 - A buffer is filled until 10 s ahead of the playhead. Chrome removes played parts itself when a buffer is full (about 150 MB for video). More seconds ahead could fill it with unplayed video and make `appendBuffer` throw.
+- Chrome waits at the end of a sound track until the whole stream is marked as ended. When one track is fully loaded, the other one is therefore loaded to its end too. If the sound ends so early that the rest of the picture does not fit into the buffer, the file stops with an error.
 - A refill waits for the last one to stop, empties the buffer, and calls `changeType`, which also resets the parser after a fragment that was cut off. `remove` opens a finished MediaSource again, so the stream must end again when both buffers are complete.
 - One `AbortController` per file stops everything that belongs to it.
 - `publishPlayer` in `src/tracks` gives the page's own tracks to the audio track feature.
-- A file that Chrome cannot play shows the reason in the queue, and the next file plays.
+- A file that Chrome cannot play, or that is damaged, shows the reason in the queue, and the next file plays. A file that is cut off plays as far as it can.
+- Each opened file publishes a new `videoKey`, so the saved language is applied again when the same file plays twice.
 - The last 200 positions are in `localStorage`, under name, size and change time. They are saved on pause, on a change of file, and when the page closes. A file starts from zero when less than 5% or more than 95% was watched. The queue is not saved.
 - A `.srt` file in the queue is loaded for the video with the same name. `Film.srt` comes before `Film.en.srt`.

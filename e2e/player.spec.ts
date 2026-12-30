@@ -1,4 +1,4 @@
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { expect, frameTimes, hears, lastFrame, playsOn, recordFrames, shownText, speedOf, test } from './toolkit';
@@ -201,4 +201,62 @@ test('the popup opens one player, also from a page that Chrome protects', async 
   await (await openPopup(page)).getByRole('button', { name: 'Open player' }).click();
   await expect.poll(() => player.evaluate(() => document.visibilityState)).toBe('visible');
   expect(context.pages().filter((other) => other.url().endsWith('/player.html'))).toHaveLength(1);
+});
+
+for (const [name, place] of [
+  ['short-sound.mp4', 'sound'],
+  ['short-picture.mp4', 'picture'],
+] as const) {
+  test(`a file plays to its end when the ${place} ends early`, async ({ context, background }) => {
+    const page = await openPlayer(context, background);
+    await addFiles(page, name);
+    await playsOn(page);
+    await seek(page, 4);
+    await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(6);
+    await seek(page, 30);
+    await playsOn(page);
+    await seek(page, 1);
+    await playsOn(page);
+    await seek(page, 39);
+    await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.ended)).toBe(true);
+  });
+}
+
+test('damaged files show the reason, and a file without its end plays as far as it can', async ({
+  context,
+  background,
+}, testInfo) => {
+  const cut = async (source: string, bytes: number, name: string): Promise<string> => {
+    const path = testInfo.outputPath(name);
+    await writeFile(path, (await readFile(join(MEDIA, source))).subarray(0, bytes));
+    return path;
+  };
+  const noIndex = await cut('long.mp4', 200_000, 'a.mp4');
+  const noEnd = await cut('short-sound.mp4', 20_000, 'c.mp4');
+  const noSound = testInfo.outputPath('b.mkv');
+  await copyFile(join(MEDIA, 'empty-sound.mkv'), noSound);
+  const page = await openPlayer(context, background);
+  await drop(page, 'main', [noIndex, noSound, noEnd, join(MEDIA, 'silent.webm')]);
+  await expect(page).toHaveTitle('c.mp4');
+  await expect(page.locator('li', { hasText: 'a.mp4' })).toContainText('This file is damaged.');
+  await expect(page.locator('li', { hasText: 'b.mkv' })).toContainText('This file is damaged.');
+  await playsOn(page);
+  await expect(page).toHaveTitle('silent.webm', { timeout: 10_000 });
+  await playsOn(page);
+});
+
+test('the chosen audio language is used again when the same file plays again', async ({
+  context,
+  background,
+  openPopup,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'long.mp4');
+  await hears(page, 440);
+  await (await openPopup(page)).getByLabel('Audio track').selectOption({ label: 'Spanish' });
+  await page.bringToFront();
+  await hears(page, 880);
+  await names(page).first().click();
+  await hears(page, 880);
+  await expect((await openPopup(page)).getByLabel('Audio track').locator('option:checked')).toHaveText('Spanish');
 });

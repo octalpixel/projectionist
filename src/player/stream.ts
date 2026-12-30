@@ -59,8 +59,11 @@ async function copyPackets(
   { track, container }: Playable<Track>,
   video: HTMLVideoElement,
   buffer: SourceBuffer,
+  otherLoaded: () => AbortSignal,
   signal: AbortSignal,
 ): Promise<boolean> {
+  const isFarAhead = ({ timestamp }: EncodedPacket): boolean =>
+    !signal.aborted && !otherLoaded().aborted && timestamp > video.currentTime + AHEAD_S;
   const write = async ({ data }: StreamTargetChunk): Promise<void> => {
     if (signal.aborted) return;
     buffer.appendBuffer(data);
@@ -79,7 +82,7 @@ async function copyPackets(
   const first = (await packets.getKeyPacket(video.currentTime)) ?? (await packets.getFirstKeyPacket());
   if (!first) throw new Error('The track has no key packet');
   for await (const packet of packets.packets(first)) {
-    while (!signal.aborted && packet.timestamp > video.currentTime + AHEAD_S) await nextEvent(video, 'timeupdate', signal);
+    while (isFarAhead(packet)) await nextEvent(video, 'timeupdate', AbortSignal.any([signal, otherLoaded()]));
     if (signal.aborted) {
       await output.cancel();
       return false;
@@ -90,12 +93,24 @@ async function copyPackets(
   return !signal.aborted;
 }
 
-function createFeed(source: MediaSource, video: HTMLVideoElement, type: string, closed: AbortSignal) {
+function createFeed(
+  source: MediaSource,
+  video: HTMLVideoElement,
+  type: string,
+  otherLoaded: () => AbortSignal,
+  closed: AbortSignal,
+) {
   const buffer = source.addSourceBuffer(type);
   let replaced = new AbortController();
+  let loaded = new AbortController();
   let complete = Promise.resolve(false);
 
-  const refill = async (playable: Playable<Track>, before: Promise<boolean>, signal: AbortSignal): Promise<boolean> => {
+  const refill = async (
+    playable: Playable<Track>,
+    before: Promise<boolean>,
+    done: AbortController,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
     await before;
     if (signal.aborted) return false;
     if (buffer.buffered.length > 0) {
@@ -104,15 +119,19 @@ function createFeed(source: MediaSource, video: HTMLVideoElement, type: string, 
       if (signal.aborted) return false;
     }
     buffer.changeType(playable.type);
-    return copyPackets(playable, video, buffer, signal);
+    const isComplete = await copyPackets(playable, video, buffer, otherLoaded, signal);
+    if (isComplete) done.abort();
+    return isComplete;
   };
 
   return {
     complete: () => complete,
+    loaded: () => loaded.signal,
     start(playable: Playable<Track>): void {
       replaced.abort();
       replaced = new AbortController();
-      complete = refill(playable, complete, AbortSignal.any([closed, replaced.signal]));
+      loaded = new AbortController();
+      complete = refill(playable, complete, loaded, AbortSignal.any([closed, replaced.signal]));
     },
   };
 }
@@ -121,6 +140,7 @@ export async function openStream(
   video: HTMLVideoElement,
   { duration, picture, sounds }: MediaFile,
   startAt: number,
+  failed: () => void,
   signal: AbortSignal,
 ): Promise<Stream | null> {
   const source = new MediaSource();
@@ -133,9 +153,11 @@ export async function openStream(
 
   source.duration = duration;
   let current = 0;
-  const pictureFeed = createFeed(source, video, picture.type, signal);
   const [firstSound] = sounds;
-  const soundFeed = firstSound && createFeed(source, video, firstSound.type, signal);
+  const never = new AbortController().signal;
+  const soundLoaded = (): AbortSignal => soundFeed?.loaded() ?? never;
+  const pictureFeed = createFeed(source, video, picture.type, soundLoaded, signal);
+  const soundFeed = firstSound && createFeed(source, video, firstSound.type, pictureFeed.loaded, signal);
 
   const endWhenComplete = async (): Promise<void> => {
     const feeds = [pictureFeed, soundFeed].filter((feed) => feed !== undefined);
@@ -143,6 +165,10 @@ export async function openStream(
     const complete = (await Promise.all(running)).every(Boolean);
     const isCurrent = feeds.every((feed, index) => feed.complete() === running[index]);
     if (complete && isCurrent && !signal.aborted) source.endOfStream();
+  };
+
+  const finish = (): void => {
+    void endWhenComplete().catch(() => signal.aborted || failed());
   };
 
   const startSound = (): void => {
@@ -153,7 +179,7 @@ export async function openStream(
   const startAll = (): void => {
     pictureFeed.start(picture);
     startSound();
-    void endWhenComplete();
+    finish();
   };
 
   video.addEventListener('seeking', () => isBuffered(video) || startAll(), { signal });
@@ -165,7 +191,7 @@ export async function openStream(
       if (index === current) return;
       current = index;
       startSound();
-      void endWhenComplete();
+      finish();
     },
   };
 }

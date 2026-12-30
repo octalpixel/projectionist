@@ -202,3 +202,18 @@ test('the popup hides the playback tools for audio', async ({ context, sites, op
   await expect(popup.getByLabel('Current speed')).toBeVisible();
   await expect(popup.getByRole('heading', { name: 'Playback' })).toBeHidden();
 });
+
+test('frame step fits the next video in the same player', async ({ context, sites, play }) => {
+  const page = await context.newPage();
+  await page.goto(sites.url('picture.html?src=/media/slow.mp4&swap=/media/fast.mp4'));
+  await play(page);
+  await recordFrames(page);
+  await pauseAt(page, 1.05);
+  await page.keyboard.press('.');
+  await expect.poll(async () => Math.round((await lastFrame(page)) * 10)).toBe(11);
+  await page.locator('#swap').click();
+  await play(page);
+  await pauseAt(page, 1.005);
+  await page.keyboard.press('.');
+  await expect.poll(async () => Math.round((await lastFrame(page)) * 60)).toBe(61);
+});

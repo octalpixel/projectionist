@@ -45,7 +45,7 @@ export function createPicture(prefs: PrefsStore): PictureControl {
     set,
     fill(media) {
       const picture = read(media);
-      if (!picture || !isVideo(media)) return;
+      if (!picture || !isVideo(media) || media.clientWidth === 0 || media.clientHeight === 0) return;
       const { objectFit } = getComputedStyle(media);
       const video = { width: media.videoWidth, height: media.videoHeight };
       const fit = isFit(objectFit) ? objectFit : 'contain';

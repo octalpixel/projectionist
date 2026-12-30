@@ -53,7 +53,7 @@ async function viewTab(tabId: number): Promise<TabView> {
 }
 
 async function welcome({ tabId, frameId, site }: Frame): Promise<FrameWelcome> {
-  if (frameId === 0) await moveFocus(tabId, null);
+  if (frameId === 0 || (await focusedFrame(tabId)) === frameId) await moveFocus(tabId, null);
   return {
     frameId,
     focusedFrameId: await focusedFrame(tabId),

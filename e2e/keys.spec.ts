@@ -82,3 +82,27 @@ test('the badge is visible above a fullscreen video, then disappears', async ({ 
   expect(await page.screenshot({ clip })).not.toEqual(before);
   await expect.poll(async () => (await page.screenshot({ clip })).equals(before)).toBe(true);
 });
+
+test('the page gets the keys back when a frame leaves its video', async ({ context, sites }) => {
+  const page = await context.newPage();
+  await page.goto(sites.url(`frame-host.html?${sites.otherUrl('single.html')}`));
+  const frame = page.frameLocator('iframe');
+  await frame.locator('video').evaluate((video: HTMLVideoElement) => video.play());
+  await page.locator('#label').click();
+  await page.keyboard.press('d');
+  await expect.poll(() => speedOf(frame)).toBe(1.1);
+  await page.locator('iframe').evaluate((element: HTMLIFrameElement, address) => {
+    element.src = address;
+  }, sites.otherUrl('empty.html'));
+  await expect(frame.getByText('No media')).toBeVisible();
+  await page.evaluate(() => {
+    window.seen = [];
+    window.addEventListener('keydown', ({ code }) => window.seen.push(code));
+  });
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('d');
+      return page.evaluate(() => window.seen.length);
+    })
+    .toBeGreaterThan(0);
+});

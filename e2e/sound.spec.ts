@@ -286,3 +286,29 @@ test('a boosted tab fills the screen in fullscreen and returns to its window', a
   await page.evaluate(() => document.exitFullscreen());
   await expect.poll(windowState).toBe(before);
 });
+
+test('whole-tab boost can start again after Chrome closes the page that plays it', async ({
+  context,
+  sites,
+  openPopup,
+  play,
+  background,
+}) => {
+  await saveBoost(background, '127.0.0.1', 2);
+  const page = await context.newPage();
+  await page.goto(sites.url(`tone.html?src=${sites.otherUrl('media/plain.mp4')}`));
+  await play(page);
+  const popup = await openPopup(page);
+  await popup.getByRole('button', { name: 'Boost the whole tab' }).click();
+  await expect(popup.getByRole('button', { name: 'Stop tab boost' })).toBeVisible();
+  await background.evaluate(() => chrome.offscreen.closeDocument());
+  const again = await openPopup(page);
+  await expect
+    .poll(async () => {
+      await again.reload();
+      return again.getByRole('button', { name: 'Boost the whole tab' }).isVisible();
+    })
+    .toBe(true);
+  await again.getByRole('button', { name: 'Boost the whole tab' }).click();
+  await expect(again.getByRole('button', { name: 'Stop tab boost' })).toBeVisible();
+});

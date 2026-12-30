@@ -103,3 +103,14 @@ test('a speed that lasts only while the pointer is down is not remembered', asyn
   await page.reload();
   await expect.poll(() => speedOf(page)).toBe(1.1);
 });
+
+test('a page that Chrome restores gets the settings that changed meanwhile', async ({ context, sites, play, background }) => {
+  const page = await context.newPage();
+  await page.goto(sites.url('single.html'));
+  await play(page);
+  await background.evaluate(() => chrome.storage.local.set({ 'site:127.0.0.1': { speed: 1.5 } }));
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect.poll(() => speedOf(page)).toBe(1.5);
+  await page.keyboard.press('d');
+  await expect.poll(() => speedOf(page)).toBe(1.6);
+});

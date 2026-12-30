@@ -8,19 +8,27 @@ const PROBE_S = 1 / 120;
 const LONGEST_FRAME_S = 0.25;
 const PRESENT_LIMIT_MS = 150;
 
-const durations = new WeakMap<HTMLVideoElement, number>();
+const durations = new WeakMap<HTMLVideoElement, { source: string; seconds: number }>();
 const stepping = new WeakSet<HTMLVideoElement>();
 
 const showFrame = (video: HTMLVideoElement, time: number): Promise<number | null> =>
   new Promise((resolve) => {
-    const request = video.requestVideoFrameCallback((_now, { mediaTime }) => resolve(mediaTime));
-    const giveUp = (): void => {
+    const waiting = new AbortController();
+    const finish = (frame: number | null): void => {
+      waiting.abort();
       video.cancelVideoFrameCallback(request);
-      resolve(null);
+      resolve(frame);
     };
-    video.addEventListener('seeked', () => setTimeout(giveUp, PRESENT_LIMIT_MS), { once: true });
-    if (!seekTo(video, time)) giveUp();
+    const request = video.requestVideoFrameCallback((_now, { mediaTime }) => finish(mediaTime));
+    video.addEventListener('seeked', () => setTimeout(finish, PRESENT_LIMIT_MS, null), { signal: waiting.signal });
+    video.addEventListener('emptied', () => finish(null), { signal: waiting.signal });
+    if (!seekTo(video, time)) finish(null);
   });
+
+const frameSeconds = (video: HTMLVideoElement): number => {
+  const known = durations.get(video);
+  return known?.source === video.currentSrc ? known.seconds : PROBE_S;
+};
 
 const visibleFrame = async (video: HTMLVideoElement): Promise<number> => {
   try {
@@ -35,13 +43,14 @@ const visibleFrame = async (video: HTMLVideoElement): Promise<number> => {
 
 const moveOneFrame = async (video: HTMLVideoElement, direction: -1 | 1): Promise<void> => {
   const from = await visibleFrame(video);
-  const first = direction === 1 ? (durations.get(video) ?? PROBE_S) : 0;
+  const first = direction === 1 ? frameSeconds(video) : 0;
   for (let distance = first; distance < LONGEST_FRAME_S; distance += PROBE_S) {
     const target = from + direction * (distance + PAST_EDGE_S);
     if (target < 0 || target > video.duration) return;
     const frame = await showFrame(video, target);
+    if (frame === null && video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
     if (frame === null || (frame - from) * direction < PAST_EDGE_S) continue;
-    durations.set(video, Math.abs(frame - from));
+    durations.set(video, { source: video.currentSrc, seconds: Math.abs(frame - from) });
     return;
   }
 };
