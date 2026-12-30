@@ -107,6 +107,18 @@ export const playsOn = async (page: Page | FrameLocator): Promise<void> => {
   await expect.poll(time).toBeGreaterThan(from + 0.6);
 };
 
+export const pauseAt = async (page: Page | FrameLocator, time: number): Promise<void> => {
+  await page.locator('video').evaluate(
+    (video: HTMLVideoElement, target) =>
+      new Promise((resolve) => {
+        video.pause();
+        video.addEventListener('seeked', resolve, { once: true });
+        video.currentTime = target;
+      }),
+    time,
+  );
+};
+
 export const recordFrames = (page: Page | FrameLocator): Promise<void> =>
   page.locator('video').evaluate((video: HTMLVideoElement) => {
     window.frameTimes = [];

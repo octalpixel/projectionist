@@ -115,3 +115,11 @@ Files in `src/entrypoints` only connect these parts.
 - After a pause, the visible frame can be one ahead of `currentTime`. Frame step starts from the timestamp of `new VideoFrame(video)`, which is the visible frame. Media that the page may not read throws `SecurityError`; then a seek to `currentTime` makes the two agree.
 - One step back seeks to just before the start of the visible frame. One step forward uses the length of the last step. The first step moves forward in parts of 1/120 s until another frame shows.
 - A screenshot of media with `mediaKeys` would be black, so nothing is saved. A tainted canvas means that the site blocks screenshots.
+
+## Picture (`src/picture`)
+
+- Zoom, mirror and brightness belong to one video. They are not saved. New media in the element, a reload, or turning the site off clears them.
+- Each adjusted video gets its own constructed style sheet in its root, matched by its own attribute. YouTube rewrites the `style` attribute on each resize, so inline styles would be lost. The `scale` property leaves the page's own `transform` alone. Undo removes the sheet and the attributes.
+- A zoomed video would cover the page around it, so the player box clips it: the fullscreen element, or YouTube's player, or else the parent.
+- Fill uses the smallest zoom that covers the player. It knows `object-fit`. Black bars that are part of the video file stay; the slider covers those.
+- Chrome limits a popup to 600 px in height. Tools for rare use are therefore in a fold.

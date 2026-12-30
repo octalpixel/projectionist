@@ -1,23 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import type { Download, FrameLocator, Page } from '@playwright/test';
-import { expect, frameTimes, lastFrame, playsOn, recordFrames, test } from './toolkit';
+import { expect, frameTimes, lastFrame, pauseAt, playsOn, recordFrames, test } from './toolkit';
 
 type Place = Page | FrameLocator;
 
 const isInPip = (place: Place): Promise<boolean> =>
   place.locator('video').evaluate((video: HTMLVideoElement) => document.pictureInPictureElement === video);
-
-const pauseAt = async (place: Place, time: number): Promise<void> => {
-  await place.locator('video').evaluate(
-    (video: HTMLVideoElement, target) =>
-      new Promise((resolve) => {
-        video.pause();
-        video.addEventListener('seeked', resolve, { once: true });
-        video.currentTime = target;
-      }),
-    time,
-  );
-};
 
 const pauseAndSettle = (page: Page): Promise<void> =>
   page.locator('video').evaluate(async (video: HTMLVideoElement) => {

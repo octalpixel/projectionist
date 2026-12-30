@@ -1,4 +1,4 @@
-import { button, row, type Panel } from '../popup/elements';
+import { button, row, section, type Panel } from '../popup/elements';
 import type { AudioChoice, PrefsPatch } from '../shared/prefs';
 import type { Command, Track } from '../shared/protocol';
 
@@ -17,9 +17,6 @@ const originalFirst = (left: Track, right: Track): number =>
 const nameOf = (choice: AudioChoice): string => (choice.type === 'original' ? 'Original language' : choice.name);
 
 export function tracksPanel(run: (command: Command) => void, save: (patch: PrefsPatch) => void): Panel {
-  const element = document.createElement('section');
-  const heading = document.createElement('h2');
-  heading.textContent = 'Audio track';
   const select = document.createElement('select');
   select.ariaLabel = 'Audio track';
   select.addEventListener('change', () => run({ type: 'track.select', id: select.value }));
@@ -29,7 +26,7 @@ export function tracksPanel(run: (command: Command) => void, save: (patch: Prefs
   help.className = 'note';
   help.textContent = HIDDEN;
   const openSetting = button('Open the Chrome setting', () => void chrome.tabs.create({ url: CHROME_SETTING }));
-  element.append(heading, help, openSetting, select, remembered);
+  const element = section('Audio track', help, openSetting, select, remembered);
 
   return {
     element,

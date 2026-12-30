@@ -1,5 +1,6 @@
 import { listenKeys } from '../keys';
 import { showBadge } from '../overlay';
+import { createPicture } from '../picture';
 import {
   createLoops,
   isInPictureInPicture,
@@ -49,12 +50,14 @@ export function startPage(): void {
   const sound = createPageSound(store);
   const tracks = createTracks(store);
   const loops = createLoops(() => prefs.enabled);
+  const picture = createPicture(store);
   const tracker = trackMedia({
     found: (media) => {
       speed.attach(media);
       sound.attach(media);
       tracks.attach(media);
       loops.attach(media);
+      picture.attach(media);
     },
     activeChanged: (media) => relay?.send({ type: 'active', active: media !== null }),
   });
@@ -85,6 +88,12 @@ export function startPage(): void {
         return stepFrame(media, command.direction);
       case 'screenshot':
         return saveScreenshot(media);
+      case 'picture.set':
+        picture.set(media, command.picture);
+        return null;
+      case 'picture.fill':
+        picture.fill(media);
+        return null;
     }
   };
 
@@ -103,6 +112,7 @@ export function startPage(): void {
         pip: isInPictureInPicture(media),
         loop: loops.read(media),
       },
+      picture: picture.read(media),
       error,
     };
   }
@@ -116,6 +126,7 @@ export function startPage(): void {
           speed.prefsChanged(tracker.all());
           sound.prefsChanged(tracker.all());
           tracks.prefsChanged(tracker.all());
+          picture.prefsChanged(tracker.all());
           return;
         case 'focus':
           focus = message.focus;

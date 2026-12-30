@@ -5,6 +5,15 @@ const SoundRouteSchema = v.picklist(['page', 'waiting', 'tab', 'silent']);
 
 const SoundLevelSchema = v.strictObject({ boost: BoostSchema, voice: v.boolean() });
 
+export const ZOOM_LIMITS = { min: 1, max: 2, step: 0.01 } as const;
+export const BRIGHTNESS_LIMITS = { min: 0.5, max: 2, step: 0.01 } as const;
+
+const PictureSchema = v.strictObject({
+  zoom: v.pipe(v.number(), v.minValue(ZOOM_LIMITS.min), v.maxValue(ZOOM_LIMITS.max)),
+  mirror: v.boolean(),
+  brightness: v.pipe(v.number(), v.minValue(BRIGHTNESS_LIMITS.min), v.maxValue(BRIGHTNESS_LIMITS.max)),
+});
+
 export const TrackSchema = v.strictObject({
   id: v.pipe(v.string(), v.minLength(1)),
   language: v.string(),
@@ -31,6 +40,8 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('loop.mark') }),
   v.strictObject({ type: v.literal('frame.step'), direction: v.picklist([-1, 1]) }),
   v.strictObject({ type: v.literal('screenshot') }),
+  v.strictObject({ type: v.literal('picture.set'), picture: PictureSchema }),
+  v.strictObject({ type: v.literal('picture.fill') }),
 ]);
 
 const LoopSchema = v.strictObject({
@@ -50,6 +61,7 @@ export const SnapshotSchema = v.strictObject({
   tracks: v.nullable(v.union([TrackListSchema, v.literal('hidden-by-chrome')])),
   error: v.nullable(v.string()),
   playback: PlaybackSchema,
+  picture: v.nullable(PictureSchema),
 });
 
 export const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);
@@ -119,6 +131,7 @@ export type ToOffscreen = v.InferOutput<typeof ToOffscreenSchema>;
 export type Track = v.InferOutput<typeof TrackSchema>;
 export type TrackList = v.InferOutput<typeof TrackListSchema>;
 export type Loop = v.InferOutput<typeof LoopSchema>;
+export type Picture = v.InferOutput<typeof PictureSchema>;
 export type Command = v.InferOutput<typeof CommandSchema>;
 export type Snapshot = v.InferOutput<typeof SnapshotSchema>;
 export type Focus = v.InferOutput<typeof FocusSchema>;

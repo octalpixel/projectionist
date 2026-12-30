@@ -32,6 +32,10 @@ header {
   height: 48px;
 }
 
+.row > span {
+  flex: 1;
+}
+
 h1 {
   flex: 1;
   margin: 0;
@@ -42,11 +46,26 @@ h1 {
   white-space: nowrap;
 }
 
-section {
-  display: grid;
-  gap: 12px;
+section,
+details {
   padding: 16px 0;
   border-top: 1px solid var(--line);
+}
+
+section,
+details > div {
+  display: grid;
+  gap: 12px;
+}
+
+details > div {
+  padding-top: 12px;
+}
+
+summary {
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 [hidden] {
@@ -122,10 +141,6 @@ input[type='range'] {
   appearance: none;
   border-radius: 9px;
   background: var(--muted);
-}
-
-.row [role='switch'] {
-  margin-left: auto;
 }
 
 [role='switch']::before {

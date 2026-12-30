@@ -1,4 +1,4 @@
-import { button, row, slider, type Panel } from '../popup/elements';
+import { button, row, section, slider, text, toggle, type Panel } from '../popup/elements';
 import { BOOST_LIMITS, type PrefsPatch } from '../shared/prefs';
 import type { SoundRoute } from '../shared/protocol';
 
@@ -12,24 +12,23 @@ const NOTES: Record<SoundRoute, string> = {
 type Actions = { save(patch: PrefsPatch): void; capture(): void; release(): void };
 
 export function soundPanel({ save, capture, release }: Actions): Panel {
-  const element = document.createElement('section');
-  const heading = document.createElement('h2');
-  heading.textContent = 'Volume';
   const readout = document.createElement('output');
   readout.ariaLabel = 'Current boost';
   const range = slider('Boost', BOOST_LIMITS, (boost) => save({ boost }));
-  const voiceLabel = document.createElement('span');
-  voiceLabel.textContent = 'Voice boost';
-  const voice = document.createElement('input');
-  voice.type = 'checkbox';
-  voice.role = 'switch';
-  voice.ariaLabel = 'Voice boost';
-  voice.addEventListener('change', () => save({ voice: voice.checked }));
+  const voice = toggle('Voice boost', (on) => save({ voice: on }));
   const note = document.createElement('p');
   note.className = 'note';
   const captureButton = button('Boost the whole tab', capture);
   const releaseButton = button('Stop tab boost', release);
-  element.append(heading, row(readout), range.element, row(voiceLabel, voice), note, captureButton, releaseButton);
+  const element = section(
+    'Volume',
+    row(readout),
+    range.element,
+    row(text('Voice boost'), voice),
+    note,
+    captureButton,
+    releaseButton,
+  );
 
   return {
     element,

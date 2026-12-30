@@ -8,6 +8,7 @@ import {
   type ToBackground,
   type ToFrame,
 } from '../shared/protocol';
+import { picturePanel } from '../picture/panel';
 import { playbackPanel } from '../playback/panel';
 import { soundPanel } from '../sound/panel';
 import { speedPanel } from '../speed/panel';
@@ -86,6 +87,7 @@ export async function openPopup(): Promise<void> {
     soundPanel({ save, capture, release }),
     tracksPanel(run, save),
     playbackPanel(run),
+    picturePanel(run),
   ];
   find('main', HTMLElement).append(...panels.map((panel) => panel.element));
   power.addEventListener('change', () => save({ enabled: power.checked }));

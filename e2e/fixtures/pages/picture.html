@@ -1,0 +1,21 @@
+<!doctype html>
+<title>Picture</title>
+<style>
+  body { display: flex; align-items: start; margin: 0; background: #202020; }
+  #player { width: 640px; height: 360px; background: #000; }
+  #around { width: 200px; height: 360px; background: #3a7; }
+  video { display: block; width: 100%; height: 100%; }
+</style>
+<div id="player">
+  <video id="video"></video>
+</div>
+<div id="around"></div>
+<button id="swap" type="button">Swap</button>
+<script>
+  const params = new URLSearchParams(location.search);
+  const video = document.getElementById('video');
+  video.src = params.get('src') ?? '/media/wide.mp4';
+  document.getElementById('swap').addEventListener('click', () => {
+    video.src = params.get('swap') ?? '/media/plain.mp4';
+  });
+</script>

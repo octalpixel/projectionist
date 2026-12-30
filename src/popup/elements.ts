@@ -18,6 +18,39 @@ export function row(...children: HTMLElement[]): HTMLElement {
   return element;
 }
 
+export function text(content: string): HTMLElement {
+  const element = document.createElement('span');
+  element.textContent = content;
+  return element;
+}
+
+export function section(title: string, ...children: HTMLElement[]): HTMLElement {
+  const element = document.createElement('section');
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  element.append(heading, ...children);
+  return element;
+}
+
+export function fold(title: string, ...children: HTMLElement[]): HTMLDetailsElement {
+  const element = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = title;
+  const content = document.createElement('div');
+  content.append(...children);
+  element.append(summary, content);
+  return element;
+}
+
+export function toggle(name: string, onChange: (on: boolean) => void): HTMLInputElement {
+  const element = document.createElement('input');
+  element.type = 'checkbox';
+  element.role = 'switch';
+  element.ariaLabel = name;
+  element.addEventListener('change', () => onChange(element.checked));
+  return element;
+}
+
 export type Slider = { element: HTMLInputElement; show(value: number): void };
 
 export function slider(
