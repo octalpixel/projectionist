@@ -1,4 +1,11 @@
-# Projectionist - run every video your way
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" width="420" alt="Projectionist">
+  </picture>
+</h1>
+
+**Run every video your way.**
 
 **[Download for Chrome](https://github.com/octalpixel/projectionist/releases/latest/download/projectionist.zip)** · [Install](#install) · [Shortcuts](#shortcuts) · [All releases](https://github.com/octalpixel/projectionist/releases)
 
@@ -110,6 +117,8 @@ Load `.output/chrome-mv3` as in step 3 above. `pnpm zip` makes the download file
 
 [`docs/architecture.md`](docs/architecture.md) explains how it works and records facts about each player. Run `pnpm typecheck`, `pnpm check:comments`, `pnpm test` and `pnpm e2e` before you send a change. `pnpm e2e` tests the built extension in a real browser.
 
-## Thanks
+## License and thanks
+
+Projectionist is free to use, change and share under the [MIT license](LICENSE).
 
 The player reads files with [Mediabunny](https://github.com/Vanilagy/mediabunny). The licenses of the libraries in the download are in [`THIRD_PARTY_NOTICES.md`](public/THIRD_PARTY_NOTICES.md).

@@ -22,6 +22,8 @@ Popup ── settings, view ──► Background ──► Relay (isolated) ─�
 
 Files in `src/entrypoints` only connect these parts.
 
+The logo is a projector's beam in the shape of a play button, with the lens at its tip. `docs/images/icon.svg` is the source. The files in `public/icon` are drawn from it, and WXT adds them to the manifest.
+
 ## Contracts
 
 - `src/shared/protocol.ts` is the only definition of messages. Types come from the schemas. Every runtime message names its receiver in `to`: `background`, `offscreen` or `frame`. `listenTo` in `src/shared/runtime.ts` ignores a message for another receiver and parses its own messages strictly. Unknown input for that receiver throws.
