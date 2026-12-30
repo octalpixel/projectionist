@@ -1,0 +1,30 @@
+<!doctype html>
+<title>Quality change</title>
+<video id="video" controls width="640"></video>
+<button id="quality" type="button">Switch quality</button>
+<script>
+  const video = document.getElementById('video');
+  const mediaSource = new MediaSource();
+  video.src = URL.createObjectURL(mediaSource);
+  mediaSource.addEventListener('sourceopen', async () => {
+    const buffer = mediaSource.addSourceBuffer('video/mp4; codecs="avc1.42c00d"');
+    const parts = ['init-stream0.m4s', 'chunk-stream0-00001.m4s'].map((name) => fetch(`/media/dash/${name}`));
+    const bytes = await new Blob(await Promise.all((await Promise.all(parts)).map((part) => part.blob()))).arrayBuffer();
+    const append = () =>
+      new Promise((resolve) => {
+        buffer.addEventListener('updateend', resolve, { once: true });
+        buffer.appendBuffer(bytes);
+      });
+    await append();
+    document.getElementById('quality').addEventListener('click', async () => {
+      const time = video.currentTime;
+      buffer.abort();
+      await new Promise((resolve) => {
+        buffer.addEventListener('updateend', resolve, { once: true });
+        buffer.remove(0, Number.POSITIVE_INFINITY);
+      });
+      await append();
+      video.currentTime = time;
+    });
+  });
+</script>

@@ -1,15 +1,7 @@
 import type { Picture } from '../shared/protocol';
-
-const PLAYER = '#movie_player, #shorts-player';
+import { playerOf } from '../video';
 
 let nextId = 0;
-
-export function playerOf(video: HTMLVideoElement): Element {
-  const root = video.getRootNode();
-  const fullscreen = root instanceof Document || root instanceof ShadowRoot ? root.fullscreenElement : null;
-  if (fullscreen?.contains(video)) return fullscreen;
-  return video.closest(PLAYER) ?? video.parentElement ?? video;
-}
 
 export function adjust(video: HTMLVideoElement, { zoom, mirror, brightness }: Picture): () => void {
   const root = video.getRootNode();

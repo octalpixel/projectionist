@@ -22,6 +22,7 @@ import {
 } from '../shared/protocol';
 import { createPageSound } from '../sound';
 import { createSpeedControl, formatSpeed } from '../speed';
+import { createSubtitles } from '../subtitles';
 import { createTracks } from '../tracks';
 import { trackMedia } from '../video';
 
@@ -51,6 +52,7 @@ export function startPage(): void {
   const tracks = createTracks(store);
   const loops = createLoops(() => prefs.enabled);
   const picture = createPicture(store);
+  const subtitles = createSubtitles(store);
   const tracker = trackMedia({
     found: (media) => {
       speed.attach(media);
@@ -58,6 +60,7 @@ export function startPage(): void {
       tracks.attach(media);
       loops.attach(media);
       picture.attach(media);
+      subtitles.attach(media);
     },
     activeChanged: (media) => relay?.send({ type: 'active', active: media !== null }),
   });
@@ -94,6 +97,13 @@ export function startPage(): void {
       case 'picture.fill':
         picture.fill(media);
         return null;
+      case 'subtitles.load':
+        return subtitles.load(media, command.name, command.text);
+      case 'subtitles.shift':
+        return subtitles.shift(media, command.seconds);
+      case 'subtitles.clear':
+        subtitles.clear(media);
+        return null;
     }
   };
 
@@ -113,6 +123,7 @@ export function startPage(): void {
         loop: loops.read(media),
       },
       picture: picture.read(media),
+      subtitles: subtitles.read(media),
       error,
     };
   }

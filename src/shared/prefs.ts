@@ -20,12 +20,18 @@ export const AudioChoiceSchema = v.variant('type', [
   }),
 ]);
 
+const SubtitleStyleSchema = v.strictObject({
+  size: v.picklist(['small', 'medium', 'large']),
+  background: v.boolean(),
+});
+
 export const PrefsSchema = v.strictObject({
   enabled: v.boolean(),
   speed: v.nullable(SpeedSchema),
   boost: BoostSchema,
   voice: v.boolean(),
   audio: v.nullable(AudioChoiceSchema),
+  subtitleStyle: SubtitleStyleSchema,
 });
 
 export const PrefsPatchSchema = v.strictObject({
@@ -34,13 +40,22 @@ export const PrefsPatchSchema = v.strictObject({
   boost: v.exactOptional(PrefsSchema.entries.boost),
   voice: v.exactOptional(PrefsSchema.entries.voice),
   audio: v.exactOptional(PrefsSchema.entries.audio),
+  subtitleStyle: v.exactOptional(PrefsSchema.entries.subtitleStyle),
 });
 
 export type AudioChoice = v.InferOutput<typeof AudioChoiceSchema>;
+export type SubtitleStyle = v.InferOutput<typeof SubtitleStyleSchema>;
 export type Prefs = v.InferOutput<typeof PrefsSchema>;
 export type PrefsPatch = v.InferOutput<typeof PrefsPatchSchema>;
 
-export const DEFAULT_PREFS: Prefs = { enabled: true, speed: null, boost: 1, voice: false, audio: null };
+export const DEFAULT_PREFS: Prefs = {
+  enabled: true,
+  speed: null,
+  boost: 1,
+  voice: false,
+  audio: null,
+  subtitleStyle: { size: 'medium', background: true },
+};
 
 export type PrefsStore = {
   current(): Prefs;

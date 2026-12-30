@@ -1,6 +1,7 @@
 import { listen } from '../shared/natives';
 import { watchShadowRoots } from './shadow-roots';
 
+export { playerOf } from './player';
 export { focusedElement } from './shadow-roots';
 
 export type MediaTracker = {

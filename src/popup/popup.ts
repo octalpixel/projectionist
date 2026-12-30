@@ -12,6 +12,7 @@ import { picturePanel } from '../picture/panel';
 import { playbackPanel } from '../playback/panel';
 import { soundPanel } from '../sound/panel';
 import { speedPanel } from '../speed/panel';
+import { subtitlesPanel } from '../subtitles/panel';
 import { tracksPanel } from '../tracks/panel';
 import './popup.css';
 
@@ -88,6 +89,7 @@ export async function openPopup(): Promise<void> {
     tracksPanel(run, save),
     playbackPanel(run),
     picturePanel(run),
+    subtitlesPanel(run, save),
   ];
   find('main', HTMLElement).append(...panels.map((panel) => panel.element));
   power.addEventListener('change', () => save({ enabled: power.checked }));

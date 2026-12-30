@@ -1,7 +1,8 @@
 import { listen } from '../shared/natives';
 import type { PrefsStore } from '../shared/prefs';
 import type { Picture } from '../shared/protocol';
-import { adjust, playerOf } from './adjust';
+import { playerOf } from '../video';
+import { adjust } from './adjust';
 import { fillZoom, isFit, type Size } from './fill';
 import { isNeutral, NEUTRAL } from './neutral';
 

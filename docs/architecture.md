@@ -120,6 +120,14 @@ Files in `src/entrypoints` only connect these parts.
 
 - Zoom, mirror and brightness belong to one video. They are not saved. New media in the element, a reload, or turning the site off clears them.
 - Each adjusted video gets its own constructed style sheet in its root, matched by its own attribute. YouTube rewrites the `style` attribute on each resize, so inline styles would be lost. The `scale` property leaves the page's own `transform` alone. Undo removes the sheet and the attributes.
-- A zoomed video would cover the page around it, so the player box clips it: the fullscreen element, or YouTube's player, or else the parent.
+- A zoomed video would cover the page around it, so the player box clips it. `playerOf` in `src/video` finds that box: the fullscreen element, or else the closest parent that has a size. YouTube and other sites put a parent without height around the video.
 - Fill uses the smallest zoom that covers the player. It knows `object-fit`. Black bars that are part of the video file stay; the slider covers those.
 - Chrome limits a popup to 600 px in height. Tools for rare use are therefore in a fold.
+
+## Subtitles (`src/subtitles`)
+
+- The popup reads the `.srt` file and sends its text. UTF-8 is decoded strictly. If that fails, the bytes are read as windows-1252. The page parses the text and skips blocks that it cannot read.
+- One file is loaded at a time, for one video. The file and its timing offset are gone after a reload, after `emptied`, or when the video leaves the page. YouTube fires `emptied` when it moves to the next video in the same element. A quality change inside one MediaSource does not fire it. Size and background are saved for the site.
+- While a file is loaded, the text is drawn on each animation frame. This covers playing, seeking, scrolling, resizing and fullscreen with no listeners. A hidden tab gets no animation frames.
+- The text is drawn in the overlay and not with the browser's own text tracks, because those would be zoomed, mirrored and dimmed with the picture, and site players change them. It sits at the bottom of the part of the video that its player shows.
+- The badge and the subtitles share one top-layer popover. It is open while one of them has text. Text is set with `textContent`, so markup in a file cannot create elements.

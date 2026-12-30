@@ -172,6 +172,19 @@ input[type='range'] {
   color: var(--muted);
 }
 
+.filename {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.offset {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .error,
 .message,
 footer {

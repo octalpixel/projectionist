@@ -42,6 +42,9 @@ export const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('screenshot') }),
   v.strictObject({ type: v.literal('picture.set'), picture: PictureSchema }),
   v.strictObject({ type: v.literal('picture.fill') }),
+  v.strictObject({ type: v.literal('subtitles.load'), name: v.string(), text: v.string() }),
+  v.strictObject({ type: v.literal('subtitles.shift'), seconds: v.number() }),
+  v.strictObject({ type: v.literal('subtitles.clear') }),
 ]);
 
 const LoopSchema = v.strictObject({
@@ -62,6 +65,7 @@ export const SnapshotSchema = v.strictObject({
   error: v.nullable(v.string()),
   playback: PlaybackSchema,
   picture: v.nullable(PictureSchema),
+  subtitles: v.nullable(v.strictObject({ name: v.string(), offset: v.number() })),
 });
 
 export const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);

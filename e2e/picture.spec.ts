@@ -1,22 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, pauseAt, test } from './toolkit';
-
-type Grid = number[][];
-
-const brightnessGrid = async (page: Page, selector = '#player'): Promise<Grid> => {
-  const image = await page.locator(selector).screenshot();
-  return page.evaluate(async (base64) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-    const canvas = new OffscreenCanvas(32, 18);
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('No canvas');
-    context.drawImage(bitmap, 0, 0, 32, 18);
-    const { data } = context.getImageData(0, 0, 32, 18);
-    const brightness = (x: number, y: number): number =>
-      [0, 1, 2].reduce((sum, channel) => sum + (data[(y * 32 + x) * 4 + channel] ?? 0), 0) / 3;
-    return Array.from({ length: 18 }, (_row, y) => Array.from({ length: 32 }, (_column, x) => brightness(x, y)));
-  }, image.toString('base64'));
-};
+import { brightnessGrid, expect, pauseAt, test, type Grid } from './toolkit';
 
 const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 
@@ -39,17 +22,17 @@ test('Fill removes the black bars, also in fullscreen, and the zoomed picture st
   await page.goto(sites.url('picture.html?src=/media/wide.mp4'));
   await play(page);
   await pauseAt(page, 0.4);
-  expect(edges(await brightnessGrid(page))).toBeLessThan(5);
+  expect(edges(await brightnessGrid(page, '#player'))).toBeLessThan(5);
   const around = await page.locator('#around').screenshot();
   const popup = await openPopup(page);
   await openPicture(popup);
   await popup.getByRole('button', { name: 'Fill the player' }).click();
   await expect(popup.getByRole('button', { name: 'Reset picture' })).toBeVisible();
   await page.bringToFront();
-  expect(edges(await brightnessGrid(page))).toBeGreaterThan(30);
+  expect(edges(await brightnessGrid(page, '#player'))).toBeGreaterThan(30);
   expect((await page.locator('#around').screenshot()).equals(around)).toBe(true);
   await page.locator('#player').evaluate((player) => player.requestFullscreen());
-  await expect.poll(async () => edges(await brightnessGrid(page, 'html'))).toBeGreaterThan(30);
+  await expect.poll(async () => edges(await brightnessGrid(page, '#player'))).toBeGreaterThan(30);
 });
 
 test('mirror swaps left and right, and half brightness halves the light', async ({
@@ -62,7 +45,7 @@ test('mirror swaps left and right, and half brightness halves the light', async 
   await page.goto(sites.url('picture.html?src=/media/plain.mp4'));
   await play(page);
   await pauseAt(page, 0.4);
-  const before = await brightnessGrid(page);
+  const before = await brightnessGrid(page, '#player');
   const swapped = before.map((row) => row.toReversed());
   expect(difference(before, swapped)).toBeGreaterThan(20);
   const popup = await openPopup(page);
@@ -70,11 +53,11 @@ test('mirror swaps left and right, and half brightness halves the light', async 
   await popup.getByRole('switch', { name: 'Mirror' }).click();
   await expect(popup.getByRole('button', { name: 'Reset picture' })).toBeVisible();
   await page.bringToFront();
-  const mirrored = await brightnessGrid(page);
+  const mirrored = await brightnessGrid(page, '#player');
   expect(difference(mirrored, swapped)).toBeLessThan(5);
   await popup.getByRole('slider', { name: 'Brightness' }).fill('0.5');
   const half = mean(mirrored.flat()) / 2;
-  await expect.poll(async () => Math.abs(mean((await brightnessGrid(page)).flat()) - half)).toBeLessThan(3);
+  await expect.poll(async () => Math.abs(mean((await brightnessGrid(page, '#player')).flat()) - half)).toBeLessThan(3);
 });
 
 test("the picture survives a style rewrite, keeps the site's own transform, and Reset restores everything", async ({
@@ -90,21 +73,21 @@ test("the picture survives a style rewrite, keeps the site's own transform, and 
   await video.evaluate((element) => element.setAttribute('style', 'transform: translateX(40px)'));
   await pauseAt(page, 0.4);
   const html = await page.locator('#player').evaluate((player) => player.outerHTML);
-  const before = await brightnessGrid(page);
+  const before = await brightnessGrid(page, '#player');
   const popup = await openPopup(page);
   await openPicture(popup);
   await popup.getByRole('slider', { name: 'Zoom' }).fill('1.5');
   await expect(popup.getByRole('button', { name: 'Reset picture' })).toBeVisible();
   await page.bringToFront();
-  const zoomed = await brightnessGrid(page);
+  const zoomed = await brightnessGrid(page, '#player');
   expect(difference(zoomed, before)).toBeGreaterThan(10);
   await video.evaluate((element) => element.setAttribute('style', 'transform: translateX(40px); top: 0'));
-  expect(difference(await brightnessGrid(page), zoomed)).toBeLessThan(1);
+  expect(difference(await brightnessGrid(page, '#player'), zoomed)).toBeLessThan(1);
   await video.evaluate((element) => element.setAttribute('style', 'transform: translateX(40px)'));
   await popup.getByRole('button', { name: 'Reset picture' }).click();
   await expect(popup.getByRole('button', { name: 'Reset picture' })).toBeHidden();
   await page.bringToFront();
-  expect(difference(await brightnessGrid(page), before)).toBeLessThan(1);
+  expect(difference(await brightnessGrid(page, '#player'), before)).toBeLessThan(1);
   expect(await page.locator('#player').evaluate((player) => player.outerHTML)).toBe(html);
 });
 
@@ -135,4 +118,30 @@ test('the next video in the same player starts with a normal picture', async ({ 
   const again = await openPopup(page);
   await openPicture(again);
   await expect(again.getByRole('slider', { name: 'Zoom' })).toHaveValue('1');
+});
+
+test('a zoomed video stays visible when the element around it has no height', async ({
+  context,
+  sites,
+  play,
+  openPopup,
+}) => {
+  const page = await context.newPage();
+  await page.goto(sites.url('picture.html?src=/media/plain.mp4'));
+  await page.locator('#player').evaluate((player) => {
+    const wrapper = document.createElement('div');
+    wrapper.style.position = 'relative';
+    wrapper.append(...player.childNodes);
+    player.append(wrapper);
+    player.style.position = 'relative';
+    const video = player.querySelector('video');
+    if (video) Object.assign(video.style, { position: 'absolute', width: '640px', height: '360px' });
+  });
+  await play(page);
+  const popup = await openPopup(page);
+  await openPicture(popup);
+  await popup.getByRole('slider', { name: 'Zoom' }).fill('1.5');
+  await expect(popup.getByRole('button', { name: 'Reset picture' })).toBeVisible();
+  await page.bringToFront();
+  expect(edges(await brightnessGrid(page, '#player'))).toBeGreaterThan(30);
 });

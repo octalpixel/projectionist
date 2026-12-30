@@ -107,6 +107,23 @@ export const playsOn = async (page: Page | FrameLocator): Promise<void> => {
   await expect.poll(time).toBeGreaterThan(from + 0.6);
 };
 
+export type Grid = number[][];
+
+export const brightnessGrid = async (page: Page, selector: string): Promise<Grid> => {
+  const image = await page.locator(selector).screenshot();
+  return page.evaluate(async (base64) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+    const canvas = new OffscreenCanvas(32, 18);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No canvas');
+    context.drawImage(bitmap, 0, 0, 32, 18);
+    const { data } = context.getImageData(0, 0, 32, 18);
+    const brightness = (x: number, y: number): number =>
+      [0, 1, 2].reduce((sum, channel) => sum + (data[(y * 32 + x) * 4 + channel] ?? 0), 0) / 3;
+    return Array.from({ length: 18 }, (_row, y) => Array.from({ length: 32 }, (_column, x) => brightness(x, y)));
+  }, image.toString('base64'));
+};
+
 export const pauseAt = async (page: Page | FrameLocator, time: number): Promise<void> => {
   await page.locator('video').evaluate(
     (video: HTMLVideoElement, target) =>
