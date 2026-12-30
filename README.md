@@ -45,7 +45,7 @@ Turn off other video speed extensions. Two of them on one page fight over the sp
 | **Speed** | 0.1× to 16×. It stays when a site tries to reset it. |
 | **Volume** | Up to 600%, with a limiter against clipping. Voice boost lifts quiet speech more than loud speech. |
 | **Audio track** | Switch between dubs and the original. |
-| **Subtitles** | Load an `.srt` file, shift its timing, and change its size. |
+| **Subtitles** | Load an `.srt` file, or pick a track inside an `.mkv` in the player. Shift the timing and change the size. |
 | **Picture** | Zoom, fill away black bars, mirror, and change the brightness. |
 | **Tools** | Picture-in-picture, A–B loop, single frame steps, and screenshots. |
 | **Player** | A queue for the files and folders on your disk. |
@@ -72,7 +72,9 @@ They work when a page has a video, and never while you type. The switch at the t
 
 Click **Open player** in the popup, then drop in videos or a folder. If `Film.srt` is there too, it loads with `Film.mkv`.
 
-It plays what Chrome can decode, for example H.264, VP9 or AV1 video with AAC, MP3, Opus or FLAC sound. Chrome cannot play Dolby or DTS sound, so those files show the reason and are skipped. Subtitles inside an `.mkv` are not read.
+**Subtitles inside an `.mkv`** are in the popup, under **Subtitles**. Pick a language once, and the next episode uses it too. Subtitles that are stored as pictures, as on Blu-ray and DVD, do not work.
+
+**Video:** what Chrome can play, for example H.264, VP9 or AV1. **Sound:** AAC, MP3, Opus, FLAC, Dolby Digital, Dolby Digital Plus and DTS. Dolby and DTS are played in stereo. A file with only Dolby TrueHD sound does not play yet; the queue shows the reason and goes on.
 
 ## Where it works
 
@@ -121,4 +123,4 @@ Load `.output/chrome-mv3` as in step 3 above. `pnpm zip` makes the download file
 
 Projectionist is free to use, change and share under the [MIT license](LICENSE).
 
-The player reads files with [Mediabunny](https://github.com/Vanilagy/mediabunny). The licenses of the libraries in the download are in [`THIRD_PARTY_NOTICES.md`](public/THIRD_PARTY_NOTICES.md).
+The player reads files with [Mediabunny](https://github.com/Vanilagy/mediabunny) and decodes Dolby and DTS sound with [FFmpeg](https://ffmpeg.org). The licenses of the libraries in the download are in [`THIRD_PARTY_NOTICES.md`](public/THIRD_PARTY_NOTICES.md).

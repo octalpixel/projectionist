@@ -99,10 +99,12 @@ export function startPage(): (command: Command) => Promise<Snapshot | null> {
         return null;
       case 'subtitles.load':
         return subtitles.load(media, command.name, command.text);
+      case 'subtitles.select':
+        return subtitles.select(media, command.id);
       case 'subtitles.shift':
         return subtitles.shift(media, command.seconds);
       case 'subtitles.clear':
-        subtitles.clear(media);
+        subtitles.remove(media);
         return null;
     }
   };

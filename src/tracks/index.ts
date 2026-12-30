@@ -4,7 +4,7 @@ import type { Snapshot, TrackList } from '../shared/protocol';
 import { chooseTrack } from './choose';
 import { hlsPlayer } from './hls';
 import { jwPlayer } from './jwplayer';
-import { languageName, numberRepeats } from './names';
+import { labelsOf } from './names';
 import { nativePlayer } from './native';
 import { netflixAudio } from './netflix';
 import { ownPlayer } from './own-player';
@@ -13,6 +13,7 @@ import { shakaPlayer } from './shaka';
 import { videoJsPlayer } from './videojs';
 import { youtubePlayer } from './youtube';
 
+export { labelsOf, nameTracks } from './names';
 export { publishPlayer } from './own-player';
 
 const SWITCH_LIMIT_MS = 3500;
@@ -48,9 +49,7 @@ const listOf = (player: AudioPlayer | null): TrackList | null => {
   const tracks = player?.tracks() ?? [];
   const current = tracks.findIndex(({ active }) => active);
   if (tracks.length < 2 || current === -1) return null;
-  const labels = numberRepeats(
-    tracks.map(({ label, language }, index) => label || languageName(language) || `Track ${index + 1}`),
-  );
+  const labels = labelsOf(tracks);
   return {
     currentId: String(current),
     tracks: tracks.map(({ language, kind = 'unknown' }, index) => ({

@@ -1,6 +1,6 @@
 {
   "name": "projectionist",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -28,6 +28,8 @@
     "wxt": "0.21.5"
   },
   "dependencies": {
+    "@mediabunny/ac3": "1.66.8",
+    "@mediabunny/dts": "1.66.8",
     "mediabunny": "1.66.8",
     "valibot": "^1.6.0"
   }

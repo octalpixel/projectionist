@@ -1,6 +1,7 @@
 import type { Command } from '../shared/protocol';
-import { readSubtitleFile } from '../subtitles';
+import { publishSubtitles, readSubtitleFile } from '../subtitles';
 import { publishPlayer } from '../tracks';
+import { registerDecoders } from './decoders';
 import { subtitlesFor, subtitlesIn, videosIn } from './files';
 import { openFile, UnplayableFile } from './open-file';
 import { positionOf, savePosition } from './positions';
@@ -10,6 +11,7 @@ import { createView, type QueueItem } from './view';
 const DAMAGED = 'This file is damaged.';
 
 export function startPlayer(run: (command: Command) => Promise<unknown>): void {
+  registerDecoders();
   let queue: QueueItem[] = [];
   let subtitles: File[] = [];
   let current: QueueItem | null = null;
@@ -86,6 +88,7 @@ export function startPlayer(run: (command: Command) => Promise<unknown>): void {
         choose: () => stream.chooseSound(index),
       }));
     publishPlayer(video, { videoKey: crypto.randomUUID(), tracks }, signal);
+    publishSubtitles(video, media.subtitles, signal);
   }
 
   async function play(item: QueueItem | null): Promise<void> {

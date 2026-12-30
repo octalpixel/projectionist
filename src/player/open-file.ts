@@ -5,12 +5,20 @@ import {
   type InputAudioTrack,
   type InputVideoTrack,
 } from 'mediabunny';
+import { subtitlesInside, type SubtitleTrack } from '../subtitles';
 
-export type Playable<Track> = { track: Track; container: 'mp4' | 'webm'; type: string };
+const CONVERTED = { container: 'webm', type: 'audio/webm; codecs="opus"', converted: true } as const;
+
+export type Playable<Track> = { track: Track; container: 'mp4' | 'webm'; type: string; converted: boolean };
 
 export type Sound = Playable<InputAudioTrack> & { language: string; title: string };
 
-export type MediaFile = { duration: number; picture: Playable<InputVideoTrack>; sounds: Sound[] };
+export type MediaFile = {
+  duration: number;
+  picture: Playable<InputVideoTrack>;
+  sounds: Sound[];
+  subtitles: SubtitleTrack[];
+};
 
 export class UnplayableFile extends Error {}
 
@@ -19,13 +27,13 @@ async function playable<Track extends InputVideoTrack | InputAudioTrack>(track: 
   if (!codec) return null;
   for (const container of ['mp4', 'webm'] as const) {
     const type = `${track.type}/${container}; codecs="${codec}"`;
-    if (MediaSource.isTypeSupported(type)) return { track, container, type };
+    if (MediaSource.isTypeSupported(type)) return { track, container, type, converted: false };
   }
   return null;
 }
 
 async function playableSound(track: InputAudioTrack): Promise<Sound | null> {
-  const sound = await playable(track);
+  const sound = (await playable(track)) ?? ((await track.canDecode()) ? { track, ...CONVERTED } : null);
   if (!sound) return null;
   const language = await track.getLanguageCode();
   return { ...sound, language: language === 'und' ? '' : language, title: (await track.getName()) ?? '' };
@@ -51,5 +59,5 @@ export async function openFile(file: File): Promise<MediaFile> {
   }
   const [track] = soundTracks;
   if (track && sounds.length === 0) throw new UnplayableFile(`Chrome cannot play ${await formatOf(track)} sound.`);
-  return { duration: await input.computeDuration(), picture, sounds };
+  return { duration: await input.computeDuration(), picture, sounds, subtitles: await subtitlesInside(file) };
 }

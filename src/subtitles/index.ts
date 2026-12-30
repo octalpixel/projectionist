@@ -5,17 +5,22 @@ import type { PrefsStore } from '../shared/prefs';
 import type { Snapshot } from '../shared/protocol';
 import { playerOf } from '../video';
 import { formatOffset } from './format';
-import { parseSrt, type Cue } from './parse-srt';
+import type { Cue } from './cue';
+import { parseSrt } from './parse-srt';
+import { chosenTrack, trackOf, tracksOf } from './tracks';
 
+export { subtitlesInside } from './matroska';
 export { readSubtitleFile } from './read-file';
+export { publishSubtitles, type SubtitleTrack } from './tracks';
 
-type Loaded = { video: HTMLVideoElement; name: string; cues: Cue[]; offset: number };
+type Loaded = { video: HTMLVideoElement; id: string | null; name: string; cues: Cue[]; offset: number };
 
 type Subtitles = {
   attach(media: HTMLMediaElement): void;
   load(media: HTMLMediaElement, name: string, text: string): Outcome;
   shift(media: HTMLMediaElement, seconds: number): Outcome;
-  clear(media: HTMLMediaElement): void;
+  select(media: HTMLMediaElement, id: string): Outcome;
+  remove(media: HTMLMediaElement): void;
   read(media: HTMLMediaElement): Snapshot['subtitles'];
 };
 
@@ -60,16 +65,51 @@ export function createSubtitles(prefs: PrefsStore): Subtitles {
     frame = requestAnimationFrame(keepDrawing);
   };
 
+  const show = (video: HTMLVideoElement, id: string | null, name: string, cues: Cue[]): Outcome => {
+    cancelAnimationFrame(frame);
+    loaded = { video, id, name, cues, offset: 0 };
+    keepDrawing();
+    return { badge: name };
+  };
+
+  const showTrack = (video: HTMLVideoElement, id: string): Outcome => {
+    const track = trackOf(video, id);
+    if (!track) return null;
+    const cues: Cue[] = [];
+    const read = async (): Promise<void> => {
+      for await (const cue of track.cues()) {
+        if (loaded?.cues !== cues) return;
+        cues.push(cue);
+      }
+    };
+    const outcome = show(video, id, track.label, cues);
+    void read();
+    return outcome;
+  };
+
+  const applySaved = (media: HTMLMediaElement): void => {
+    const { enabled, subtitles } = prefs.current();
+    if (!enabled || !subtitles || !(media instanceof HTMLVideoElement) || loadedOn(media)) return;
+    const id = chosenTrack(media, subtitles);
+    if (id !== null) showTrack(media, id);
+  };
+
   return {
-    attach: (media) => listen(media, 'emptied', () => clear(media)),
+    attach(media) {
+      listen(media, 'emptied', () => clear(media));
+      listen(media, 'playing', () => applySaved(media));
+    },
     load(media, name, text) {
       if (!(media instanceof HTMLVideoElement)) return null;
       const cues = parseSrt(text);
       if (cues.length === 0) return { error: 'This file has no subtitles that can be read.' };
-      cancelAnimationFrame(frame);
-      loaded = { video: media, name, cues, offset: 0 };
-      keepDrawing();
-      return { badge: name };
+      return show(media, null, name, cues);
+    },
+    select(media, id) {
+      const track = trackOf(media, id);
+      if (!track || !(media instanceof HTMLVideoElement)) return null;
+      prefs.save({ subtitles: { language: track.language, name: track.label } });
+      return showTrack(media, id);
     },
     shift(media, seconds) {
       const current = loadedOn(media);
@@ -77,10 +117,14 @@ export function createSubtitles(prefs: PrefsStore): Subtitles {
       current.offset = Math.round((current.offset + seconds) * 10) / 10;
       return { badge: formatOffset(current.offset) };
     },
-    clear,
+    remove(media) {
+      clear(media);
+      if (prefs.current().subtitles) prefs.save({ subtitles: null });
+    },
     read(media) {
       const current = loadedOn(media);
-      return current && { name: current.name, offset: current.offset };
+      const shown = current && { id: current.id, name: current.name, offset: current.offset };
+      return { tracks: tracksOf(media), shown };
     },
   };
 }

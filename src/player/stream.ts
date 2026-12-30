@@ -1,9 +1,12 @@
 import {
+  AudioSampleSink,
+  AudioSampleSource,
   EncodedAudioPacketSource,
   EncodedPacketSink,
   EncodedVideoPacketSource,
   Mp4OutputFormat,
   Output,
+  QUALITY_VERY_HIGH,
   StreamTarget,
   WebMOutputFormat,
   type EncodedPacket,
@@ -12,9 +15,12 @@ import {
   type StreamTargetChunk,
 } from 'mediabunny';
 import type { MediaFile, Playable } from './open-file';
+import { toStereo } from './stereo';
 
 const AHEAD_S = 10;
 const FRAGMENT_S = 0.5;
+const DECODER_START_S = 0.2;
+const OPUS_SAMPLE_RATE = 48_000;
 
 type Track = InputVideoTrack | InputAudioTrack;
 
@@ -57,8 +63,39 @@ async function writerFor(output: Output, track: Track): Promise<(packet: Encoded
   return (packet) => source.add(packet, { decoderConfig });
 }
 
-async function copyPackets(
-  { track, container }: Playable<Track>,
+async function* convertSound(output: Output, track: InputAudioTrack, time: number): AsyncGenerator<void> {
+  const source = new AudioSampleSource({
+    codec: 'opus',
+    quality: QUALITY_VERY_HIGH,
+    transform: { sampleRate: OPUS_SAMPLE_RATE },
+  });
+  output.addAudioTrack(source);
+  await output.start();
+  for await (const decoded of new AudioSampleSink(track).samples(Math.max(0, time - DECODER_START_S))) {
+    const sample = toStereo(decoded);
+    try {
+      yield;
+      await source.add(sample);
+    } finally {
+      sample.close();
+    }
+  }
+}
+
+async function* copyPackets(output: Output, track: Track, time: number): AsyncGenerator<void> {
+  const addPacket = await writerFor(output, track);
+  await output.start();
+  const packets = new EncodedPacketSink(track);
+  const first = (await packets.getKeyPacket(time)) ?? (await packets.getFirstKeyPacket());
+  if (!first) throw new Error('The track has no key packet');
+  for await (const packet of packets.packets(first)) {
+    yield;
+    await addPacket(packet);
+  }
+}
+
+async function fill(
+  { track, container, converted }: Playable<Track>,
   video: HTMLVideoElement,
   buffer: SourceBuffer,
   otherLoaded: () => AbortSignal,
@@ -78,18 +115,16 @@ async function copyPackets(
         : new WebMOutputFormat({ appendOnly: true, minimumClusterDuration: FRAGMENT_S }),
     target: new StreamTarget(new WritableStream({ write })),
   });
-  const addPacket = await writerFor(output, track);
-  await output.start();
-  const packets = new EncodedPacketSink(track);
-  const first = (await packets.getKeyPacket(video.currentTime)) ?? (await packets.getFirstKeyPacket());
-  if (!first) throw new Error('The track has no key packet');
-  for await (const packet of packets.packets(first)) {
+  const steps =
+    converted && track.isAudioTrack()
+      ? convertSound(output, track, video.currentTime)
+      : copyPackets(output, track, video.currentTime);
+  for await (const _step of steps) {
     while (isFarAhead()) await nextEvent(video, 'timeupdate', AbortSignal.any([signal, otherLoaded()]));
     if (signal.aborted) {
       await output.cancel();
       return false;
     }
-    await addPacket(packet);
   }
   await output.finalize();
   return !signal.aborted;
@@ -121,7 +156,7 @@ function createFeed(
       if (signal.aborted) return false;
     }
     buffer.changeType(playable.type);
-    const isComplete = await copyPackets(playable, video, buffer, otherLoaded, signal);
+    const isComplete = await fill(playable, video, buffer, otherLoaded, signal);
     if (isComplete) done.abort();
     return isComplete;
   };

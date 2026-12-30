@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
-import { expect, frameTimes, hears, lastFrame, playsOn, recordFrames, shownText, speedOf, test } from './toolkit';
+import { expect, frameTimes, hears, lastFrame, pauseAt, playsOn, recordFrames, shownText, speedOf, test } from './toolkit';
 
 const MEDIA = join(import.meta.dirname, 'fixtures/media/player');
 
@@ -151,10 +151,64 @@ test('a file that cannot play shows the reason, and the next one plays, also wit
   background,
 }) => {
   const page = await openPlayer(context, background);
-  await addFiles(page, 'dts.mkv', 'silent.webm');
-  await expect(page.locator('li', { hasText: 'dts.mkv' })).toContainText('Chrome cannot play DTS sound.');
+  await addFiles(page, 'no-decoder.mkv', 'silent.webm');
+  await expect(page.locator('li', { hasText: 'no-decoder.mkv' })).toContainText('Chrome cannot play TRUEHD sound.');
   await expect(page).toHaveTitle('silent.webm');
   await playsOn(page);
+});
+
+test('Dolby and DTS sound play, also after a switch and a seek, until the end', async ({
+  context,
+  background,
+  openPopup,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'inside.mkv');
+  await hears(page, 440);
+  const popup = await openPopup(page);
+  await popup.getByLabel('Audio track').selectOption({ label: 'Spanish' });
+  await page.bringToFront();
+  await hears(page, 880);
+  await popup.getByLabel('Audio track').selectOption({ label: 'French' });
+  await seek(page, 1);
+  await hears(page, 660);
+  await seek(page, 15);
+  await hears(page, 660);
+  await playsOn(page);
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.ended)).toBe(true);
+});
+
+test('subtitles inside a file can be chosen, stay chosen for the next file, and can be turned off', async ({
+  context,
+  background,
+  openPopup,
+}, testInfo) => {
+  const next = testInfo.outputPath('next.mkv');
+  await copyFile(join(MEDIA, 'inside.mkv'), next);
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'inside.mkv');
+  await playsOn(page);
+  const popup = await openPopup(page);
+  const choice = popup.getByLabel('Subtitle track');
+  await expect(choice.locator('option')).toHaveText(['Off', 'English', 'Spanish']);
+  await choice.selectOption({ label: 'English' });
+  await expect(popup.getByLabel('Offset')).toBeVisible();
+  await page.bringToFront();
+  await pauseAt(page, 16.5);
+  await expect.poll(() => shownText(page)).toContain('English line 16');
+  await choice.selectOption({ label: 'Spanish' });
+  await expect.poll(() => shownText(page)).toContain('Hola, uno\ndos 16');
+  expect(await shownText(page)).not.toContain('English line');
+
+  await drop(page, 'main', [next]);
+  await page.getByRole('button', { name: 'Play next.mkv' }).click();
+  await expect.poll(() => shownText(page)).toContain('Hola, uno');
+  await choice.selectOption({ label: 'Off' });
+  await expect.poll(() => shownText(page)).not.toContain('Hola, uno');
+  await page.getByRole('button', { name: 'Play inside.mkv' }).click();
+  await playsOn(page);
+  await expect((await openPopup(page)).getByLabel('Subtitle track').locator('option:checked')).toHaveText('Off');
+  expect(await shownText(page)).not.toContain('Hola, uno');
 });
 
 test('a file continues where it was closed, also after a reload', async ({ context, background }) => {

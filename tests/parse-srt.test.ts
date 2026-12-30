@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
-import { parseSrt, type Cue } from '../src/subtitles/parse-srt';
+import type { Cue } from '../src/subtitles/cue';
+import { parseSrt } from '../src/subtitles/parse-srt';
 
 const pad = (value: number, width = 2): string => String(value).padStart(width, '0');
 

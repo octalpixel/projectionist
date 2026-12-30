@@ -43,9 +43,12 @@ const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('picture.set'), picture: PictureSchema }),
   v.strictObject({ type: v.literal('picture.fill') }),
   v.strictObject({ type: v.literal('subtitles.load'), name: v.string(), text: v.string() }),
+  v.strictObject({ type: v.literal('subtitles.select'), id: v.string() }),
   v.strictObject({ type: v.literal('subtitles.shift'), seconds: v.number() }),
   v.strictObject({ type: v.literal('subtitles.clear') }),
 ]);
+
+const SubtitleTrackNameSchema = v.strictObject({ id: v.string(), label: v.string() });
 
 const LoopSchema = v.strictObject({
   start: v.number(),
@@ -65,7 +68,10 @@ export const SnapshotSchema = v.strictObject({
   error: v.nullable(v.string()),
   playback: PlaybackSchema,
   picture: v.nullable(PictureSchema),
-  subtitles: v.nullable(v.strictObject({ name: v.string(), offset: v.number() })),
+  subtitles: v.strictObject({
+    tracks: v.array(SubtitleTrackNameSchema),
+    shown: v.nullable(v.strictObject({ id: v.nullable(v.string()), name: v.string(), offset: v.number() })),
+  }),
 });
 
 const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);
@@ -141,6 +147,7 @@ export type SoundLevel = v.InferOutput<typeof SoundLevelSchema>;
 export type ToOffscreen = v.InferOutput<typeof ToOffscreenSchema>;
 export type Track = v.InferOutput<typeof TrackSchema>;
 export type TrackList = v.InferOutput<typeof TrackListSchema>;
+export type SubtitleTrackName = v.InferOutput<typeof SubtitleTrackNameSchema>;
 export type Loop = v.InferOutput<typeof LoopSchema>;
 export type Picture = v.InferOutput<typeof PictureSchema>;
 export type Command = v.InferOutput<typeof CommandSchema>;
