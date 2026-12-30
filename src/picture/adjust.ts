@@ -7,8 +7,8 @@ export function adjust(video: HTMLVideoElement, { zoom, mirror, brightness }: Pi
   const root = video.getRootNode();
   if (!(root instanceof Document || root instanceof ShadowRoot)) return () => {};
   const id = nextId++;
-  const adjusted = `data-video-toolkit-picture-${id}`;
-  const clipped = `data-video-toolkit-player-${id}`;
+  const adjusted = `data-projectionist-picture-${id}`;
+  const clipped = `data-projectionist-player-${id}`;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`
     [${adjusted}] {

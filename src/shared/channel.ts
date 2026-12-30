@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { listenForText, parseJson, sendText, stringifyJson } from './natives';
 
-const HANDSHAKE = 'video-toolkit-handshake';
+const HANDSHAKE = 'projectionist-handshake';
 
 export type Channel<Outgoing> = { send(message: Outgoing): void };
 

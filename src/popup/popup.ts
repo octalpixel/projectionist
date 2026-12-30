@@ -24,7 +24,7 @@ const MESSAGES: Record<State, string> = {
   empty: 'No video found. Play a video, then open this again.',
   off: 'Off for this site.',
   blocked: 'Chrome does not allow extensions on this page.',
-  files: 'To use this on local files, turn on "Allow access to file URLs" for Video Toolkit in chrome://extensions.',
+  files: 'To use this on local files, turn on "Allow access to file URLs" for Projectionist in chrome://extensions.',
 };
 
 const find = <T extends Element>(selector: string, type: new () => T): T => {
