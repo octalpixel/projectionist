@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, lastFrame, recordFrames, test } from '../toolkit';
+import { expect, lastFrame, playsOn, recordFrames, test } from '../toolkit';
 
 const VIDEO = 'iogcY_4xGjo';
 
@@ -19,14 +19,12 @@ test('playback tools work on YouTube', async ({ context, openPopup }) => {
     .toBe(false);
 
   await page.keyboard.press('a');
-  await expect
-    .poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime))
-    .toBeGreaterThan(0.4);
+  await playsOn(page);
   await page.keyboard.press('a');
   const popup = await openPopup(page);
-  await expect(popup.getByRole('button', { name: /Loop / })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^Loop \d+:\d+–/ })).toBeVisible();
   await page.locator('video').evaluate((video: HTMLVideoElement) => {
-    video.currentTime = Math.min(5, Math.max(0, video.duration - 2));
+    video.currentTime += 20;
   });
   const cleared = await openPopup(page);
   await expect(cleared.getByRole('button', { name: 'Loop', exact: true })).toBeVisible();

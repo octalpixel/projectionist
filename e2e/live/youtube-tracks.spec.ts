@@ -80,6 +80,10 @@ test('a dub chosen in the popup stays across YouTube navigation and keeps the sp
   expect((await playerState(page)).rate).toBe(1.8);
 
   await page.bringToFront();
+  await page.waitForFunction(() => {
+    const app = document.querySelector('ytd-app');
+    return app !== null && typeof Reflect.get(app, 'fire') === 'function';
+  });
   await page.evaluate((videoId) => {
     const url = `/watch?v=${videoId}`;
     const webCommandMetadata = { url, webPageType: 'WEB_PAGE_TYPE_WATCH', rootVe: 3832 };
