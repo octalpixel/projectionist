@@ -1,0 +1,21 @@
+<!doctype html>
+<title>Shaka player</title>
+<video id="video" controls width="640"></video>
+<button id="spanish" type="button">Spanish</button>
+<button id="english" type="button">English</button>
+<script src="/vendor/shaka-player.compiled.js"></script>
+<script>
+  const video = document.getElementById('video');
+  const player = new shaka.Player();
+  window.player = player;
+  const language = (code) => player.getAudioTracks().find((track) => track.language === code);
+  player.attach(video).then(() => player.load('/media/dash/manifest.mpd'));
+  document.getElementById('spanish').addEventListener('click', () => {
+    const track = language('es');
+    if (track) player.selectAudioTrack(track);
+  });
+  document.getElementById('english').addEventListener('click', () => {
+    const track = language('en');
+    if (track) player.selectAudioTrack(track);
+  });
+</script>

@@ -5,4 +5,6 @@ interface Window {
   seen: string[];
   frameTimes: number[];
   output: { rms(): number; peak(): number };
+  seeks: number[];
+  wroteCurrentTime: boolean;
 }

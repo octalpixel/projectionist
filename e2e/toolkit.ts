@@ -21,6 +21,7 @@ type Sites = { url(path: string): string; otherUrl(path: string): string };
 
 type TestFixtures = {
   autoplay: boolean;
+  localTracks: boolean;
   context: BrowserContext;
   background: Worker;
   openPopup(page: Page): Promise<Page>;
@@ -40,13 +41,15 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
     { scope: 'worker' },
   ],
   autoplay: [true, { option: true }],
-  context: async ({ autoplay }, use) => {
+  localTracks: [false, { option: true }],
+  context: async ({ autoplay, localTracks }, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       args: [
         `--disable-extensions-except=${EXTENSION}`,
         `--load-extension=${EXTENSION}`,
         ...(autoplay ? ['--autoplay-policy=no-user-gesture-required'] : []),
+        ...(localTracks ? ['--enable-blink-features=AudioVideoTracks', '--allow-file-access-from-files'] : []),
         '--mute-audio',
         `--allowlisted-extension-id=${extensionId(EXTENSION)}`,
       ],
@@ -118,5 +121,23 @@ export const frameTimes = (page: Page | FrameLocator): Promise<number[]> =>
   page.locator('html').evaluate(() => window.frameTimes);
 
 export const lastFrame = async (page: Page | FrameLocator): Promise<number> => (await frameTimes(page)).at(-1) ?? 0;
+
+const loudestPitch = (page: Page): Promise<number> =>
+  page.locator('video').evaluate(async (video: HTMLVideoElement) => {
+    const stream = video.captureStream();
+    if (stream.getAudioTracks().length === 0) return 0;
+    const context = new AudioContext();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 4096;
+    context.createMediaStreamSource(stream).connect(analyser);
+    for (let count = 0; count < 20; count += 1) await new Promise(requestAnimationFrame);
+    const levels = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(levels);
+    await context.close();
+    return (levels.indexOf(Math.max(...levels)) * context.sampleRate) / analyser.fftSize;
+  });
+
+export const hears = (page: Page, pitch: number): Promise<void> =>
+  expect.poll(async () => Math.abs((await loudestPitch(page)) - pitch), { timeout: 10_000 }).toBeLessThan(30);
 
 export { expect };

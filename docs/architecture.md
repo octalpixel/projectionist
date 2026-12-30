@@ -96,6 +96,16 @@ Files in `src/entrypoints` only connect these parts.
 - A track switch can reset `playbackRate`. The saved speed is applied again by the speed control.
 - These methods are page code. A method that is missing, throws or returns an unknown shape means that track selection is not available.
 
+## Other players (`src/tracks`, checked against library docs on 2026-12-30)
+
+- An adapter finds the player that owns a media element and returns its video key and tracks. All shared rules (at least two tracks, one is current, wait for a switch, remember a choice) are in `index.ts`. The first adapter that finds a player wins. Chrome's own `audioTracks` comes last.
+- Only YouTube says which track is the original. A "default" or "main" track in other players is not always the original, so their kind is `unknown`.
+- A track without a language can be chosen, but it is not remembered, because nothing would identify it in the next video.
+- hls.js and Shaka do not link a media element to its player. The page script runs first, so it watches `window.Hls` and `window.shaka` and sees each `attachMedia` or `attach` call. Shaka's own controls also link the media element to the player (`media.ui`), and that link is used first. A copy that is bundled into the site's code has no global, and then track selection is not available. Closure Compiler gives Shaka's methods a second, short name; both names must be watched.
+- Netflix: `getAudioTrackList()`, `getAudioTrack()`, `setAudioTrack(track)`, with `trackId`, `bcp47` and `displayName`. Netflix breaks when `currentTime` is written, so seeking uses the player's `seek`.
+- Local files: Chrome has `audioTracks` only when "Experimental Web Platform features" is on. Without it the popup explains this and opens the setting. All local files share one saved site, `file:`. File titles are often a website name that is the same on each track, so the name is the language, and the title is added only when titles differ.
+- `captureStream()` throws on `file:` media unless Chrome starts with `--allow-file-access-from-files`, which only the tests use.
+
 ## Playback (`src/playback`)
 
 - Every command returns an `Outcome`: a badge, a reason why it failed, or nothing. The video shows both as a badge. The popup also shows the reason, from `Snapshot.error`.

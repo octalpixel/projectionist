@@ -1,34 +1,79 @@
 import { listen } from '../shared/natives';
 import type { PrefsStore } from '../shared/prefs';
-import type { TrackList } from '../shared/protocol';
-import type { TrackAdapter } from './adapter';
+import type { Snapshot, TrackList } from '../shared/protocol';
 import { chooseTrack } from './choose';
-import { youtubeTracks } from './youtube';
+import { hlsPlayer } from './hls';
+import { jwPlayer } from './jwplayer';
+import { languageName, numberRepeats } from './names';
+import { nativePlayer } from './native';
+import { netflixAudio } from './netflix';
+import type { AudioPlayer, FindPlayer } from './player';
+import { shakaPlayer } from './shaka';
+import { videoJsPlayer } from './videojs';
+import { youtubePlayer } from './youtube';
+
+const SWITCH_LIMIT_MS = 3500;
+const SWITCH_CHECK_MS = 100;
 
 type Tracks = {
   attach(media: HTMLMediaElement): void;
   prefsChanged(all: Iterable<HTMLMediaElement>): void;
-  read(media: HTMLMediaElement): TrackList | null;
+  read(media: HTMLMediaElement): Snapshot['tracks'];
   select(media: HTMLMediaElement, id: string): Promise<boolean>;
 };
 
-const adapters: TrackAdapter[] = [youtubeTracks];
+const sitePlayers: FindPlayer[] = [youtubePlayer, netflixAudio, jwPlayer, videoJsPlayer, hlsPlayer, shakaPlayer];
+
+const playerOf = (media: HTMLMediaElement): AudioPlayer | null => {
+  for (const find of [...sitePlayers, nativePlayer]) {
+    const player = find(media);
+    if (player) return player;
+  }
+  return null;
+};
+
+const listOf = (player: AudioPlayer | null): TrackList | null => {
+  const tracks = player?.tracks() ?? [];
+  const current = tracks.findIndex(({ active }) => active);
+  if (tracks.length < 2 || current === -1) return null;
+  const labels = numberRepeats(
+    tracks.map(({ label, language }, index) => label || languageName(language) || `Track ${index + 1}`),
+  );
+  return {
+    currentId: String(current),
+    tracks: tracks.map(({ language, kind = 'unknown' }, index) => ({
+      id: String(index),
+      label: labels[index] ?? '',
+      language,
+      kind,
+    })),
+  };
+};
+
+const isHiddenByChrome = (media: HTMLMediaElement): boolean =>
+  location.protocol === 'file:' && !('audioTracks' in media);
+
+const becomesCurrent = async (media: HTMLMediaElement, id: string): Promise<boolean> => {
+  const deadline = performance.now() + SWITCH_LIMIT_MS;
+  while (listOf(playerOf(media))?.currentId !== id) {
+    if (performance.now() > deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, SWITCH_CHECK_MS));
+  }
+  return true;
+};
 
 export function createTracks(prefs: PrefsStore): Tracks {
-  const settled = new WeakMap<HTMLMediaElement, string | null>();
-
-  const adapterFor = (media: HTMLMediaElement): TrackAdapter | undefined =>
-    adapters.find((adapter) => adapter.videoKey(media) !== null);
+  const settled = new WeakMap<HTMLMediaElement, string>();
 
   const applySaved = (media: HTMLMediaElement): void => {
     const { enabled, audio } = prefs.current();
-    const adapter = enabled ? adapterFor(media) : undefined;
-    if (!adapter || settled.get(media) === adapter.videoKey(media)) return;
-    const list = adapter.read(media);
+    const player = enabled ? playerOf(media) : null;
+    if (!player || settled.get(media) === player.videoKey) return;
+    const list = listOf(player);
     if (!list) return;
-    settled.set(media, adapter.videoKey(media));
+    settled.set(media, player.videoKey);
     const track = audio && chooseTrack(list, audio);
-    if (track) void adapter.select(media, track.id);
+    if (track) player.tracks()[Number(track.id)]?.choose();
   };
 
   return {
@@ -40,15 +85,17 @@ export function createTracks(prefs: PrefsStore): Tracks {
     prefsChanged(all) {
       for (const media of all) applySaved(media);
     },
-    read: (media) => adapterFor(media)?.read(media) ?? null,
+    read: (media) => (isHiddenByChrome(media) ? 'hidden-by-chrome' : listOf(playerOf(media))),
     async select(media, id) {
-      const adapter = adapterFor(media);
-      const track = adapter?.read(media)?.tracks.find((candidate) => candidate.id === id);
-      if (!adapter || !track) return false;
-      settled.set(media, adapter.videoKey(media));
-      if (!(await adapter.select(media, id))) return false;
+      const player = playerOf(media);
+      const track = listOf(player)?.tracks[Number(id)];
+      if (!player || !track) return false;
+      settled.set(media, player.videoKey);
+      player.tracks()[Number(id)]?.choose();
+      if (!(await becomesCurrent(media, id))) return false;
       const { kind, language, label } = track;
-      prefs.save({ audio: kind === 'original' ? { type: 'original' } : { type: 'language', language, name: label } });
+      if (kind === 'original') prefs.save({ audio: { type: 'original' } });
+      else if (language !== '') prefs.save({ audio: { type: 'language', language, name: label } });
       return true;
     },
   };

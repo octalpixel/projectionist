@@ -47,7 +47,7 @@ const PlaybackSchema = v.strictObject({
 export const SnapshotSchema = v.strictObject({
   speed: v.number(),
   soundRoute: SoundRouteSchema,
-  tracks: v.nullable(TrackListSchema),
+  tracks: v.nullable(v.union([TrackListSchema, v.literal('hidden-by-chrome')])),
   error: v.nullable(v.string()),
   playback: PlaybackSchema,
 });

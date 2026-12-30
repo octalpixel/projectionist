@@ -172,12 +172,14 @@ footer {
 [data-state='active'] .message,
 [data-state='loading'] > *,
 [data-state='blocked'] header,
+[data-state='files'] header,
 body:not([data-state='active']) main,
 body:not([data-state='active']) footer {
   display: none;
 }
 
-[data-state='blocked'] .message {
+[data-state='blocked'] .message,
+[data-state='files'] .message {
   border: 0;
 }
 

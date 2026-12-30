@@ -1,0 +1,19 @@
+<!doctype html>
+<title>hls.js player</title>
+<video id="video" controls width="640"></video>
+<button id="spanish" type="button">Spanish</button>
+<button id="english" type="button">English</button>
+<script src="/vendor/hls.js"></script>
+<script>
+  const video = document.getElementById('video');
+  const hls = new Hls();
+  window.player = hls;
+  hls.loadSource('/media/hls/master.m3u8');
+  hls.attachMedia(video);
+  document.getElementById('spanish').addEventListener('click', () => {
+    hls.audioTrack = 1;
+  });
+  document.getElementById('english').addEventListener('click', () => {
+    hls.audioTrack = 0;
+  });
+</script>

@@ -79,13 +79,15 @@ test('a dub chosen in the popup stays across YouTube navigation and keeps the sp
   await expect.poll(async () => (await playerState(page)).time).toBeGreaterThan(afterSwitch.time);
   expect((await playerState(page)).rate).toBe(1.8);
 
-  await page.evaluate((id) => {
-    const link = document.createElement('a');
-    link.href = `/watch?v=${id}`;
-    document.body.append(link);
-    link.click();
+  await page.bringToFront();
+  await page.evaluate((videoId) => {
+    const url = `/watch?v=${videoId}`;
+    const webCommandMetadata = { url, webPageType: 'WEB_PAGE_TYPE_WATCH', rootVe: 3832 };
+    const endpoint = { commandMetadata: { webCommandMetadata }, watchEndpoint: { videoId } };
+    const app = document.querySelector('ytd-app');
+    if (app) Reflect.apply(Reflect.get(app, 'fire'), app, ['yt-navigate', { endpoint }]);
   }, SECOND);
-  await page.waitForURL(`**/watch?v=${SECOND}`);
+  await expect.poll(async () => (await playerState(page)).videoId).toBe(SECOND);
   await ready(page);
   await expect.poll(async () => (await playerState(page)).language).toBe('hi.3');
   expect((await playerState(page)).rate).toBe(1.8);

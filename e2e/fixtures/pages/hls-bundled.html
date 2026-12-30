@@ -1,0 +1,10 @@
+<!doctype html>
+<title>Bundled hls.js</title>
+<video id="video" controls width="640"></video>
+<script type="module">
+  import Hls from '/vendor/hls.mjs';
+  const video = document.getElementById('video');
+  const hls = new Hls();
+  hls.loadSource('/media/hls/master.m3u8');
+  hls.attachMedia(video);
+</script>

@@ -14,13 +14,14 @@ import { speedPanel } from '../speed/panel';
 import { tracksPanel } from '../tracks/panel';
 import './popup.css';
 
-type State = 'active' | 'empty' | 'off' | 'blocked';
+type State = 'active' | 'empty' | 'off' | 'blocked' | 'files';
 
 const MESSAGES: Record<State, string> = {
   active: '',
   empty: 'No video found. Play a video, then open this again.',
   off: 'Off for this site.',
   blocked: 'Chrome does not allow extensions on this page.',
+  files: 'To use this on local files, turn on "Allow access to file URLs" for Video Toolkit in chrome://extensions.',
 };
 
 const find = <T extends Element>(selector: string, type: new () => T): T => {
@@ -47,6 +48,7 @@ export async function openPopup(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined || !/^(https?|file):/.test(tab.url ?? '')) return show('blocked');
   const tabId = tab.id;
+  if (tab.url?.startsWith('file:') && !(await chrome.extension.isAllowedFileSchemeAccess())) return show('files');
 
   let focusedFrameId: number | null = null;
 
@@ -55,7 +57,7 @@ export async function openPopup(): Promise<void> {
 
   const render = (view: TabView): void => {
     focusedFrameId = view.focusedFrameId;
-    site.textContent = view.site;
+    site.textContent = view.site === 'file:' ? 'Local files' : view.site;
     power.checked = view.prefs.enabled;
     if (view.snapshot) for (const panel of panels) panel.update(view.snapshot, view);
     error.textContent = view.snapshot?.error ?? '';

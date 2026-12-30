@@ -19,7 +19,7 @@ test('no audio switch happens when the user never picked a track', async ({ cont
   await expect.poll(() => currentTrack(page)).toBe('en-orig');
   const popup = await openPopup(page);
   await expect(popup.getByRole('heading', { name: 'Audio track' })).toBeVisible();
-  await expect(popup.getByLabel('Audio track')).toHaveValue('en-orig');
+  await expect(popup.getByLabel('Audio track').locator('option:checked')).toHaveText('English original');
   await expect(popup.getByText('Remembered:')).toBeHidden();
 });
 
@@ -37,7 +37,7 @@ test('a pick is saved and applies to the next video and after a reload', async (
   await expect.poll(() => speedOf(page)).toBe(1.8);
 
   const popup = await openPopup(page);
-  await popup.getByLabel('Audio track').selectOption('hi-dub');
+  await popup.getByLabel('Audio track').selectOption({ label: 'Hindi' });
   await expect.poll(() => currentTrack(page)).toBe('hi-dub');
   await expect(popup.getByText('Remembered: Hindi')).toBeVisible();
   await expect.poll(() => speedOf(page)).toBe(1.8);
@@ -58,14 +58,14 @@ test("a change in the page's own menu stays", async ({ context, sites, play, ope
   await page.goto(sites.url('tracks.html?v=one'));
   await play(page);
   const popup = await openPopup(page);
-  await popup.getByLabel('Audio track').selectOption('hi-dub');
+  await popup.getByLabel('Audio track').selectOption({ label: 'Hindi' });
   await expect.poll(() => currentTrack(page)).toBe('hi-dub');
   await page.locator('#menu-es').click();
   await expect.poll(() => currentTrack(page)).toBe('es-dub');
   await playsOn(page);
   expect(await currentTrack(page)).toBe('es-dub');
   const reopened = await openPopup(page);
-  await expect(reopened.getByLabel('Audio track')).toHaveValue('es-dub');
+  await expect(reopened.getByLabel('Audio track').locator('option:checked')).toHaveText('Spanish');
   await expect(reopened.getByText('Remembered: Hindi')).toBeVisible();
 });
 
@@ -74,7 +74,7 @@ test('a missing language leaves the video alone', async ({ context, sites, play,
   await page.goto(sites.url('tracks.html?v=one'));
   await play(page);
   const popup = await openPopup(page);
-  await popup.getByLabel('Audio track').selectOption('ta-dub');
+  await popup.getByLabel('Audio track').selectOption({ label: 'Tamil' });
   await expect.poll(() => currentTrack(page)).toBe('ta-dub');
   await page.goto(sites.url('tracks.html?v=three'));
   await play(page);
@@ -105,9 +105,9 @@ test('the failure text appears when the site does not switch', async ({ context,
   await play(page);
   await expect.poll(() => currentTrack(page)).toBe('en-orig');
   const popup = await openPopup(page);
-  await popup.getByLabel('Audio track').selectOption('hi-dub');
+  await popup.getByLabel('Audio track').selectOption({ label: 'Hindi' });
   await expect(popup.getByText('The site did not switch the audio.')).toBeVisible();
-  await expect(popup.getByLabel('Audio track')).toHaveValue('en-orig');
+  await expect(popup.getByLabel('Audio track').locator('option:checked')).toHaveText('English original');
   expect(await currentTrack(page)).toBe('en-orig');
 });
 
@@ -116,7 +116,7 @@ test('an ad delays the saved switch until the player is ready', async ({ context
   await first.goto(sites.url('tracks.html?v=one'));
   await play(first);
   const popup = await openPopup(first);
-  await popup.getByLabel('Audio track').selectOption('hi-dub');
+  await popup.getByLabel('Audio track').selectOption({ label: 'Hindi' });
   await expect.poll(() => currentTrack(first)).toBe('hi-dub');
 
   const page = await context.newPage();
@@ -132,7 +132,7 @@ test('forget stops remembering without changing the current video', async ({ con
   await page.goto(sites.url('tracks.html?v=one'));
   await play(page);
   const popup = await openPopup(page);
-  await popup.getByLabel('Audio track').selectOption('hi-dub');
+  await popup.getByLabel('Audio track').selectOption({ label: 'Hindi' });
   await expect(popup.getByText('Remembered: Hindi')).toBeVisible();
   await popup.getByRole('button', { name: 'Forget' }).click();
   await expect(popup.getByText('Remembered:')).toBeHidden();

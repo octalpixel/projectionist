@@ -1,0 +1,21 @@
+<!doctype html>
+<title>Video.js player</title>
+<link rel="stylesheet" href="/vendor/video-js.css" />
+<video-js id="player" class="video-js" controls width="640" height="360">
+  <source src="/media/hls/master.m3u8" type="application/vnd.apple.mpegurl" />
+</video-js>
+<button id="spanish" type="button">Spanish</button>
+<button id="english" type="button">English</button>
+<script src="/vendor/video.js"></script>
+<script>
+  const player = videojs('player');
+  window.player = player;
+  const enable = (language) => {
+    const tracks = player.audioTracks();
+    for (let index = 0; index < tracks.length; index += 1) {
+      if (tracks[index].language === language) tracks[index].enabled = true;
+    }
+  };
+  document.getElementById('spanish').addEventListener('click', () => enable('es'));
+  document.getElementById('english').addEventListener('click', () => enable('en'));
+</script>

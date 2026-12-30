@@ -1,0 +1,67 @@
+<!doctype html>
+<title>Netflix player</title>
+<video id="video" src="/tone-440.mp4" controls width="640"></video>
+<button id="spanish" type="button">Spanish</button>
+<button id="english" type="button">English</button>
+<script>
+  const params = new URLSearchParams(location.search);
+  const tracks = [
+    { trackId: 'en', bcp47: 'en', displayName: 'English', language: 'en' },
+    { trackId: 'es', bcp47: 'es', displayName: 'Spanish', language: 'es' },
+  ];
+  let current = tracks[0];
+  const seeks = [];
+  window.seeks = seeks;
+  window.wroteCurrentTime = false;
+  const video = document.getElementById('video');
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+  Object.defineProperty(video, 'currentTime', {
+    configurable: true,
+    get() {
+      return descriptor.get.call(this);
+    },
+    set(value) {
+      window.wroteCurrentTime = true;
+      descriptor.set.call(this, value);
+    },
+  });
+  const player = {
+    getMovieId: () => 1,
+    getCurrentTime: () => video.currentTime * 1000,
+    seek: (milliseconds) => {
+      seeks.push(milliseconds);
+      descriptor.set.call(video, milliseconds / 1000);
+    },
+    getAudioTrackList: () => tracks,
+    getAudioTrack: () => current,
+    setAudioTrack: (track) => {
+      current = tracks.find((item) => item.trackId === track.trackId) || current;
+      const time = video.currentTime;
+      video.src = current.trackId === 'es' ? '/tone-880.mp4' : '/tone-440.mp4';
+      video.currentTime = time;
+      void video.play();
+    },
+  };
+  if (params.get('missing') !== '1') {
+    window.netflix = {
+      appContext: {
+        state: {
+          playerApp: {
+            getAPI: () => ({
+              videoPlayer: {
+                getAllPlayerSessionIds: () => ['watch-1'],
+                getVideoPlayerBySessionId: () => player,
+              },
+            }),
+          },
+        },
+      },
+    };
+  }
+  document.getElementById('spanish').addEventListener('click', () => {
+    player.setAudioTrack(tracks[1]);
+  });
+  document.getElementById('english').addEventListener('click', () => {
+    player.setAudioTrack(tracks[0]);
+  });
+</script>

@@ -1,0 +1,34 @@
+<!doctype html>
+<title>JW Player</title>
+<div id="jw-container" class="jwplayer">
+  <video id="video" src="/media/tone-440.mp4" controls width="640"></video>
+</div>
+<button id="spanish" type="button">Spanish</button>
+<button id="english" type="button">English</button>
+<script>
+  const video = document.getElementById('video');
+  const tracks = [
+    { language: 'en', name: 'English', defaulttrack: true },
+    { language: 'es', name: 'Spanish', defaulttrack: false },
+  ];
+  let current = 0;
+  const player = {
+    getPlaylistItem: () => ({ file: '/media/tone-440.mp4', mediaid: 'jw-demo' }),
+    getAudioTracks: () => tracks,
+    getCurrentAudioTrack: () => current,
+    setCurrentAudioTrack: (index) => {
+      current = index;
+      const time = video.currentTime;
+      video.src = index === 1 ? '/media/tone-880.mp4' : '/media/tone-440.mp4';
+      video.currentTime = time;
+      void video.play();
+    },
+  };
+  window.jwplayer = (id) => (id === 'jw-container' ? player : {});
+  document.getElementById('spanish').addEventListener('click', () => {
+    player.setCurrentAudioTrack(1);
+  });
+  document.getElementById('english').addEventListener('click', () => {
+    player.setCurrentAudioTrack(0);
+  });
+</script>
