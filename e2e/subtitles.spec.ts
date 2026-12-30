@@ -137,8 +137,13 @@ test('a quality change keeps the subtitles, and new media clears them', async ({
   await loadFile(popup, 'clip.srt', SAMPLE);
   await expect(popup.getByText('clip.srt')).toBeVisible();
   await page.bringToFront();
-  await page.locator('#quality').click();
-  await expect.poll(readyState).toBeGreaterThan(1);
+  await page.locator('video').evaluate(
+    (video: HTMLVideoElement) =>
+      new Promise((resolve) => {
+        video.addEventListener('seeked', resolve, { once: true });
+        document.getElementById('quality')?.click();
+      }),
+  );
   await pauseAt(page, 1.2);
   await expect.poll(() => shownText(page)).toContain('First line');
   await page.locator('video').evaluate((video: HTMLVideoElement) => {

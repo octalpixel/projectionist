@@ -38,17 +38,21 @@ const sourceRms = (place: Place): Promise<number> =>
     const stream = video.captureStream();
     context.createMediaStreamSource(stream).connect(analyser);
     const data = new Float32Array(analyser.fftSize);
-    let previous = -1;
-    let rms = 0;
-    while (rms < 0.005 || Math.abs(rms - previous) > rms * 0.02) {
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      previous = rms;
+    let readings: number[] = [];
+    const isSteady = (): boolean =>
+      readings.length === 5 &&
+      Math.min(...readings) > 0.005 &&
+      Math.max(...readings) < Math.min(...readings) * 1.05;
+    while (!isSteady()) {
+      const refilled = context.currentTime + analyser.fftSize / context.sampleRate;
+      while (context.currentTime < refilled) await new Promise((resolve) => setTimeout(resolve, 10));
       analyser.getFloatTimeDomainData(data);
-      rms = Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
+      const rms = Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
+      readings = [...readings, rms].slice(-5);
     }
     for (const track of stream.getTracks()) track.stop();
     await context.close();
-    return rms;
+    return readings.reduce((sum, value) => sum + value, 0) / readings.length;
   });
 
 const isUntouched = (page: Page): Promise<boolean> =>

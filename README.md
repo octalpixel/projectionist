@@ -68,11 +68,22 @@ They work when a page has a video, and never while you type. The switch at the t
 
 ## Play your own files
 
-<img src="docs/images/player.png" alt="The Projectionist player with a video, subtitles and a queue of three episodes">
+<img src="docs/images/player.png" alt="The Projectionist player with a video, subtitles, controls and an open queue of three episodes">
 
 Click **Open player** in the popup, then drop in videos or a folder. If `Film.srt` is there too, it loads with `Film.mkv`.
 
-**Subtitles inside an `.mkv`** are in the popup, under **Subtitles**. Pick a language once, and the next episode uses it too. Subtitles that are stored as pictures, as on Blu-ray and DVD, do not work.
+The picture fills the window, and the controls hide while you watch. The queue, audio, subtitles and speed are one click away, also in fullscreen. All shortcuts above work here, and these too:
+
+| Key | Action |
+|---|---|
+| `Space` | Play or pause |
+| `←` / `→` | Back / forward 10 seconds |
+| `↑` / `↓` | Volume |
+| `F` | Fullscreen |
+| `M` | Mute |
+| `N` | Next video |
+
+**Subtitles inside an `.mkv`** are in the **Audio and subtitles** menu. Pick a language once, and the next episode uses it too. Subtitles that are stored as pictures, as on Blu-ray and DVD, do not work.
 
 **Video:** what Chrome can play, for example H.264, VP9 or AV1. **Sound:** AAC, MP3, Opus, FLAC, Dolby Digital, Dolby Digital Plus and DTS. Dolby and DTS are played in stereo. A file with only Dolby TrueHD sound does not play yet; the queue shows the reason and goes on.
 

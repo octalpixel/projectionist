@@ -24,13 +24,13 @@ const STYLE = `
   .picture {
     position: absolute;
     display: flex;
-    align-items: end;
+    align-items: var(--subtitles-side, end);
     justify-content: center;
     container-type: size;
   }
   .subtitles {
     max-width: 90%;
-    margin-bottom: max(8cqh, 56px);
+    margin: 6cqh 0 max(8cqh, var(--subtitles-bottom, 56px));
     padding: 0.1em 0.4em;
     border-radius: 0.2em;
     color: #fff;

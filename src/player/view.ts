@@ -1,117 +1,94 @@
 import { button } from '../popup/elements';
+import type { PrefsStore } from '../shared/prefs';
+import type { Command, Snapshot } from '../shared/protocol';
 import '../shared/look.css';
+import { hideWhenIdle } from './awake';
+import { createControls } from './controls';
+import { create, picker } from './elements';
 import { droppedFiles } from './files';
+import { createPanels } from './panels';
 import './player.css';
+import { queuePanel, type QueueActions, type QueueItem } from './queue-panel';
+import { speedPanel } from './speed-panel';
+import { startScreen } from './start-screen';
+import { tracksPanel } from './tracks-panel';
 
-export type QueueItem = { file: File; problem: string };
+const NOTICE_MS = 6000;
 
-type Actions = {
-  add(files: File[]): void;
-  play(item: QueueItem): void;
-  move(item: QueueItem, to: number): void;
-  remove(item: QueueItem): void;
-  clear(): void;
-  previous(): void;
-  next(): void;
+type Actions = QueueActions & { add(files: File[]): void; next(): void };
+
+type View = {
+  video: HTMLVideoElement;
+  notify(text: string): void;
+  render(queue: QueueItem[], current: QueueItem | null): void;
 };
 
-type View = { video: HTMLVideoElement; render(queue: QueueItem[], current: QueueItem | null): void };
+const hasFiles = ({ dataTransfer }: DragEvent): boolean => dataTransfer?.types.includes('Files') ?? false;
 
-const create = <Name extends keyof HTMLElementTagNameMap>(
-  name: Name,
-  className: string,
-  ...children: HTMLElement[]
-): HTMLElementTagNameMap[Name] => {
-  const element = document.createElement(name);
-  element.className = className;
-  element.append(...children);
-  return element;
-};
-
-function picker(label: string, onFiles: (files: File[]) => void): { input: HTMLInputElement; open: HTMLButtonElement } {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.multiple = true;
-  input.hidden = true;
-  input.addEventListener('change', () => {
-    onFiles([...(input.files ?? [])]);
-    input.value = '';
-  });
-  return { input, open: button(label, () => input.click()) };
-}
-
-export function createView(actions: Actions): View {
+export function createView(
+  actions: Actions,
+  run: (command: Command | null) => Promise<Snapshot | null>,
+  prefs: PrefsStore,
+): View {
   const video = create('video', '');
-  video.controls = true;
   video.autoplay = true;
-  const hint = create('p', 'hint');
-  hint.textContent = 'Drop videos or a folder here';
-  const toggle = button('Hide queue', () => {
-    side.hidden = !side.hidden;
-    toggle.textContent = side.hidden ? 'Show queue' : 'Hide queue';
-    toggle.ariaLabel = toggle.textContent;
-  });
-  toggle.className = 'toggle';
+  const files = picker('video/*,.mkv,.srt', actions.add);
+  const folder = picker('', actions.add);
+  folder.webkitdirectory = true;
+  const addButtons = (): HTMLElement[] => [
+    button('Add files', () => files.click()),
+    button('Add folder', () => folder.click()),
+  ];
 
-  const files = picker('Add files', actions.add);
-  files.input.accept = 'video/*,.mkv,.srt';
-  const folder = picker('Add folder', actions.add);
-  folder.input.webkitdirectory = true;
-  const controls = create(
-    'div',
-    'controls',
-    button('Previous', actions.previous),
-    button('Next', actions.next),
-    button('Clear', actions.clear),
-  );
-  const list = create('ol', '');
-  const side = create('aside', '', create('div', 'controls', files.open, folder.open), controls, list);
-  document.body.append(create('main', '', video, hint, toggle), side, files.input, folder.input);
+  const play = (item: QueueItem): void => {
+    panels.close();
+    actions.play(item);
+  };
+  const queueMenu = queuePanel({ ...actions, play }, addButtons());
+  const tracksMenu = tracksPanel(run, prefs);
+  const menus = [queueMenu, tracksMenu, speedPanel(video, run)];
+  const panels = createPanels(menus);
+  const player = create('main', '');
+  const controls = createControls(video, player, panels, menus, actions.next);
+  const start = startScreen(addButtons());
+  const notice = create('p', 'notice');
+  notice.role = 'status';
+  player.append(video, controls.element, ...menus.map(({ element }) => element), notice, start);
+  document.body.append(player, files, folder);
+  hideWhenIdle(video, controls.element, panels);
+  video.addEventListener('playing', () => tracksMenu.element.hidden || tracksMenu.refresh());
 
-  let dragged: QueueItem | null = null;
-
-  const row = (item: QueueItem, index: number, isCurrent: boolean): HTMLElement => {
-    const { name } = item.file;
-    const play = button(name, () => actions.play(item), `Play ${name}`);
-    play.className = 'name';
-    const problem = create('p', 'problem');
-    problem.textContent = item.problem;
-    const element = create(
-      'li',
-      '',
-      play,
-      button('↑', () => actions.move(item, index - 1), `Move ${name} up`),
-      button('↓', () => actions.move(item, index + 1), `Move ${name} down`),
-      button('✕', () => actions.remove(item), `Remove ${name}`),
-      problem,
-    );
-    element.draggable = true;
-    element.ariaCurrent = String(isCurrent);
-    element.addEventListener('dragstart', () => {
-      dragged = item;
-    });
-    element.addEventListener('dragend', () => {
-      dragged = null;
-    });
-    element.addEventListener('drop', () => {
-      if (dragged) actions.move(dragged, index);
-    });
-    return element;
+  let clearing: ReturnType<typeof setTimeout> | undefined;
+  const notify = (text: string): void => {
+    notice.textContent = text;
+    clearTimeout(clearing);
+    clearing = setTimeout(() => notice.replaceChildren(), NOTICE_MS);
   };
 
-  document.addEventListener('dragover', (event) => event.preventDefault());
+  document.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    document.documentElement.toggleAttribute('data-dropping', hasFiles(event));
+  });
+  document.addEventListener('dragleave', ({ relatedTarget }) => {
+    if (!relatedTarget) document.documentElement.removeAttribute('data-dropping');
+  });
   document.addEventListener('drop', async (event) => {
     event.preventDefault();
+    document.documentElement.removeAttribute('data-dropping');
     if (event.dataTransfer) actions.add(await droppedFiles(event.dataTransfer));
   });
 
   return {
     video,
+    notify,
     render(queue, current) {
-      hint.hidden = queue.length > 0;
-      video.hidden = queue.length === 0;
-      controls.hidden = queue.length === 0;
-      list.replaceChildren(...queue.map((item, index) => row(item, index, item === current)));
+      const isEmpty = queue.length === 0;
+      start.hidden = !isEmpty;
+      video.hidden = controls.element.hidden = isEmpty;
+      queueMenu.render(queue, current);
+      controls.render(current?.file.name ?? '', current !== null && current !== queue.at(-1));
+      if (isEmpty) panels.close();
+      else if (!current && queueMenu.element.hidden) panels.toggle(queueMenu);
       document.title = current?.file.name ?? 'Video player';
     },
   };

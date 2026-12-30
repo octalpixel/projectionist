@@ -7,5 +7,5 @@ export default defineContentScript({
   matchOriginAsFallback: true,
   runAt: 'document_start',
   world: 'MAIN',
-  main: startPage,
+  main: () => void startPage(),
 });

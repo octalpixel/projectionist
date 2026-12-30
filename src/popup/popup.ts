@@ -78,6 +78,7 @@ export async function openPopup(): Promise<void> {
     focusedFrameId = view.focusedFrameId;
     site.textContent = SITE_NAMES[view.site] ?? view.site;
     power.checked = view.prefs.enabled;
+    power.hidden = view.site === 'player:' && view.prefs.enabled;
     if (view.snapshot) for (const panel of panels) panel.update(view.snapshot, view);
     error.textContent = view.snapshot?.error ?? '';
     error.hidden = error.textContent === '';

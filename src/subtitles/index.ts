@@ -9,6 +9,7 @@ import type { Cue } from './cue';
 import { parseSrt } from './parse-srt';
 import { chosenTrack, trackOf, tracksOf } from './tracks';
 
+export { formatOffset } from './format';
 export { subtitlesInside } from './matroska';
 export { readSubtitleFile } from './read-file';
 export { publishSubtitles, type SubtitleTrack } from './tracks';

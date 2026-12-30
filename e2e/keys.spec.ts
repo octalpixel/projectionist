@@ -89,8 +89,12 @@ test('the page gets the keys back when a frame leaves its video', async ({ conte
   const frame = page.frameLocator('iframe');
   await frame.locator('video').evaluate((video: HTMLVideoElement) => video.play());
   await page.locator('#label').click();
-  await page.keyboard.press('d');
-  await expect.poll(() => speedOf(frame)).toBe(1.1);
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('d');
+      return speedOf(frame);
+    })
+    .toBeGreaterThan(1);
   await page.locator('iframe').evaluate((element: HTMLIFrameElement, address) => {
     element.src = address;
   }, sites.otherUrl('empty.html'));

@@ -144,6 +144,12 @@ The logo is a projector's beam in the shape of a play button, with the lens at i
 
 - `src/entrypoints/player/` is an extension page. Content scripts do not run there, so the page starts the page script and the relay itself. All features then work as on a website. Its settings are saved under the site `player:`.
 - The player page, the offscreen page, the background and the popup share `chrome.runtime.onMessage`. That is why each message names its receiver.
+- The player has its own controls, because Chrome's controls leave the queue and the menus behind in fullscreen. The whole page goes to fullscreen, not the video. Menus read a `Snapshot` and send the same commands as the popup, so a choice in one place shows in the other.
+- `data-controls` on the root element is `shown`, `panel` or `hidden`. Controls hide after 2.5 s without use, but not while the video is paused, a menu is open, or the pointer or keyboard focus is on the controls.
+- The subtitles are in the top layer, above every menu. So the player moves them with the CSS variables `--subtitles-bottom` and `--subtitles-side`, which the overlay inherits. They sit above the controls, or at the top while a menu is open.
+- A mouse click on the controls does not take the focus. Otherwise Space would press the last button instead of playing the video.
+- A file that cannot play shows its reason on the picture for some seconds and in the queue. If no other file follows, the queue opens.
+- The start screen is the logo at window size: the beam gets brighter while files are dragged over it.
 - `openFile` reads a file with Mediabunny and finds the tracks that Chrome can play. `openStream` copies their packets, without encoding, into fragmented MP4 for Media Source Extensions. A track that Chrome accepts only in WebM is copied into WebM. Picture and sound have their own buffer, so their containers can differ.
 - Sound that Chrome cannot play but Mediabunny can decode, such as Dolby Digital, DTS or PCM, is mixed to stereo and encoded as Opus while it plays. Chrome encodes Opus only in mono and stereo. `toStereo` does the mix, because Mediabunny drops the center channel, and with it the speech, when a file has 7.1 sound.
 - The Dolby and DTS decoders run in workers from the extension's own files. The rules for extension pages block workers from `blob:` addresses, and WebAssembly needs `wasm-unsafe-eval`. `wxt.config.ts` copies the two worker files and sets that rule.

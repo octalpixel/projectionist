@@ -45,6 +45,24 @@ const secondsAhead = (page: Page): Promise<number> =>
 
 const names = (page: Page) => page.locator('li .name');
 
+const showControls = async (page: Page): Promise<void> => {
+  await page.mouse.move(200, 200);
+  await page.mouse.move(210, 210);
+};
+
+const openMenu = async (page: Page, name: string): Promise<void> => {
+  await showControls(page);
+  await page.getByRole('button', { name, exact: true }).click();
+};
+
+const playFromQueue = async (page: Page, name: string): Promise<void> => {
+  await openMenu(page, 'Queue');
+  await page.getByRole('button', { name: `Play ${name}` }).click();
+};
+
+const isPaused = (page: Page): Promise<boolean> =>
+  page.locator('video').evaluate((video: HTMLVideoElement) => video.paused);
+
 test('files play one after the other, and the speed and the audio language stay', async ({
   context,
   background,
@@ -127,21 +145,22 @@ test('the queue is sorted, can be changed with the keyboard, takes dropped files
 }) => {
   const page = await openPlayer(context, background);
   await addFiles(page, 'EP 10.mp4', 'EP 2.mp4');
+  await openMenu(page, 'Queue');
   await expect(names(page)).toHaveText(['EP 2.mp4', 'EP 10.mp4']);
   await page.getByRole('button', { name: 'Move EP 10.mp4 up' }).press('Enter');
   await expect(names(page)).toHaveText(['EP 10.mp4', 'EP 2.mp4']);
   await drop(page, 'li >> nth=0', [join(MEDIA, 'long.mp4')]);
   await expect(names(page)).toHaveText(['EP 10.mp4', 'EP 2.mp4', 'long.mp4']);
-  await page.getByText('EP 10.mp4').dragTo(page.getByText('long.mp4'));
+  await names(page).filter({ hasText: 'EP 10.mp4' }).dragTo(names(page).filter({ hasText: 'long.mp4' }));
   await expect(names(page)).toHaveText(['EP 2.mp4', 'long.mp4', 'EP 10.mp4']);
   await page.getByRole('button', { name: 'Remove EP 10.mp4' }).press('Enter');
   await expect(names(page)).toHaveText(['EP 2.mp4', 'long.mp4']);
   await page.getByRole('button', { name: 'Remove EP 2.mp4' }).press('Enter');
   await expect(page).toHaveTitle('long.mp4');
   await playsOn(page);
-  await page.getByRole('button', { name: 'Hide queue' }).press('Enter');
+  await page.getByRole('button', { name: 'Queue', exact: true }).press('Enter');
   await expect(page.getByRole('button', { name: 'Add files' })).toBeHidden();
-  await page.getByRole('button', { name: 'Show queue' }).press('Enter');
+  await page.getByRole('button', { name: 'Queue', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Clear' }).press('Enter');
   await expect(page.getByText('Drop videos or a folder here')).toBeVisible();
 });
@@ -153,8 +172,92 @@ test('a file that cannot play shows the reason, and the next one plays, also wit
   const page = await openPlayer(context, background);
   await addFiles(page, 'no-decoder.mkv', 'silent.webm');
   await expect(page.locator('li', { hasText: 'no-decoder.mkv' })).toContainText('Chrome cannot play TRUEHD sound.');
+  await expect(page.getByRole('status')).toHaveText('no-decoder.mkv: Chrome cannot play TRUEHD sound.');
   await expect(page).toHaveTitle('silent.webm');
   await playsOn(page);
+});
+
+test('a single file that cannot play leaves the queue open with the reason', async ({ context, background }) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'no-decoder.mkv');
+  await expect(page.locator('li', { hasText: 'no-decoder.mkv' })).toBeVisible();
+  await expect(page.locator('li .problem')).toHaveText('Chrome cannot play TRUEHD sound.');
+});
+
+test('the controls hide while a video plays, and stay while it is paused or a menu is open', async ({
+  context,
+  background,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'long.mp4');
+  await playsOn(page);
+  const controls = page.locator('.bar');
+  await expect(controls).toHaveCSS('opacity', '0');
+  await showControls(page);
+  await expect(controls).toHaveCSS('opacity', '1');
+  await expect(controls).toHaveCSS('opacity', '0');
+  await page.mouse.click(300, 300);
+  expect(await isPaused(page)).toBe(true);
+  await seek(page, 8);
+  await expect(page.getByRole('slider', { name: 'Position' })).toHaveValue('8');
+  await openMenu(page, 'Queue');
+  await page.mouse.click(300, 300);
+  await expect(page.getByRole('button', { name: 'Clear' })).toBeHidden();
+  expect(await isPaused(page)).toBe(true);
+  await page.mouse.click(300, 300);
+  await playsOn(page);
+});
+
+test('the keyboard plays, seeks, mutes, fills the screen and goes to the next file', async ({ context, background }) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'long.mp4', 'second.mp4');
+  await playsOn(page);
+  await page.keyboard.press('Space');
+  await expect.poll(() => isPaused(page)).toBe(true);
+  const from = await timeOf(page);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => timeOf(page)).toBeCloseTo(from + 10, 1);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => timeOf(page)).toBeCloseTo(from, 1);
+  await page.keyboard.press('m');
+  await expect(page.getByRole('button', { name: 'Unmute' })).toBeVisible();
+  await page.keyboard.press('f');
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
+  await page.keyboard.press('n');
+  await expect(page).toHaveTitle('second.mp4');
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+});
+
+test('sound, subtitles, timing, size and speed can be changed in fullscreen', async ({ context, background }) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'inside.mkv');
+  await hears(page, 440);
+  await openMenu(page, 'Fullscreen');
+  await openMenu(page, 'Audio and subtitles');
+  const menu = page.locator('.tracks');
+  await menu.getByRole('button', { name: 'Spanish' }).first().click();
+  await hears(page, 880);
+  await pauseAt(page, 16.5);
+  const clip = { x: 340, y: 20, width: 600, height: 120 };
+  const looksLike = (picture: Buffer) => expect.poll(async () => (await page.screenshot({ clip })).equals(picture));
+  const withoutText = await page.screenshot({ clip });
+  await menu.getByRole('button', { name: 'English' }).last().click();
+  await looksLike(withoutText).toBe(false);
+  const medium = await page.screenshot({ clip });
+  await menu.getByRole('button', { name: 'Large' }).click();
+  await looksLike(medium).toBe(false);
+  const large = await page.screenshot({ clip });
+  await menu.getByRole('button', { name: '+0.5' }).click();
+  await menu.getByRole('button', { name: '+0.1' }).click();
+  await expect(menu.getByLabel('Offset')).toHaveText('+0.6 s');
+  await looksLike(large).toBe(false);
+  await menu.getByRole('button', { name: 'Off' }).click();
+  await looksLike(withoutText).toBe(true);
+  await openMenu(page, 'Speed');
+  await page.getByRole('button', { name: '1.5×' }).click();
+  await expect.poll(() => speedOf(page)).toBe(1.5);
+  await expect(page.getByRole('button', { name: 'Speed', exact: true })).toHaveText('1.5×');
 });
 
 test('Dolby and DTS sound play, also after a switch and a seek, until the end', async ({
@@ -201,11 +304,11 @@ test('subtitles inside a file can be chosen, stay chosen for the next file, and 
   expect(await shownText(page)).not.toContain('English line');
 
   await drop(page, 'main', [next]);
-  await page.getByRole('button', { name: 'Play next.mkv' }).click();
+  await playFromQueue(page, 'next.mkv');
   await expect.poll(() => shownText(page)).toContain('Hola, uno');
   await choice.selectOption({ label: 'Off' });
   await expect.poll(() => shownText(page)).not.toContain('Hola, uno');
-  await page.getByRole('button', { name: 'Play inside.mkv' }).click();
+  await playFromQueue(page, 'inside.mkv');
   await playsOn(page);
   await expect((await openPopup(page)).getByLabel('Subtitle track').locator('option:checked')).toHaveText('Off');
   expect(await shownText(page)).not.toContain('Hola, uno');
@@ -310,7 +413,7 @@ test('the chosen audio language is used again when the same file plays again', a
   await (await openPopup(page)).getByLabel('Audio track').selectOption({ label: 'Spanish' });
   await page.bringToFront();
   await hears(page, 880);
-  await names(page).first().click();
+  await playFromQueue(page, 'long.mp4');
   await hears(page, 880);
   await expect((await openPopup(page)).getByLabel('Audio track').locator('option:checked')).toHaveText('Spanish');
 });

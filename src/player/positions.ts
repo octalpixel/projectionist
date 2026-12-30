@@ -12,8 +12,15 @@ const keyOf = ({ name, size, lastModified }: File): string => `${name}\n${size}\
 const readAll = (): v.InferOutput<typeof PositionsSchema> =>
   v.parse(PositionsSchema, JSON.parse(localStorage.getItem(KEY) ?? '[]'));
 
+const savedOf = (file: File) => readAll().find(({ key }) => key === keyOf(file));
+
+export function watchedPart(file: File): number {
+  const saved = savedOf(file);
+  return saved ? saved.time / saved.duration : 0;
+}
+
 export function positionOf(file: File): number {
-  const saved = readAll().find(({ key }) => key === keyOf(file));
+  const saved = savedOf(file);
   if (!saved) return 0;
   const watched = saved.time / saved.duration;
   return watched < START || watched > END ? 0 : saved.time;
