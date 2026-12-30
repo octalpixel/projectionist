@@ -1,4 +1,3 @@
-import * as v from 'valibot';
 import { openChannel } from '../shared/channel';
 import {
   FromPageSchema,
@@ -9,6 +8,7 @@ import {
   type ToBackground,
   type ToPage,
 } from '../shared/protocol';
+import { listenTo } from '../shared/runtime';
 
 const tell = <Reply = void>(message: ToBackground): Promise<Reply> =>
   chrome.runtime.sendMessage<ToBackground, Reply>(message);
@@ -19,18 +19,18 @@ export function startRelay(): void {
   let active = false;
   let saved: Promise<void> = Promise.resolve();
 
-  const welcomed = tell<FrameWelcome>({ type: 'frame.ready' });
+  const welcomed = tell<FrameWelcome>({ to: 'background', type: 'frame.ready' });
 
   const page = openChannel<ToPage, FromPage>(FromPageSchema, (message) => {
     switch (message.type) {
       case 'active':
         active = message.active;
-        return void welcomed.then(() => tell({ type: 'frame.active', active }));
+        return void welcomed.then(() => tell({ to: 'background', type: 'frame.active', active }));
       case 'save':
-        saved = tell({ type: 'frame.save', patch: message.patch });
+        saved = tell({ to: 'background', type: 'frame.save', patch: message.patch });
         return;
       case 'forward':
-        return void tell({ type: 'frame.forward', command: message.command });
+        return void tell({ to: 'background', type: 'frame.forward', command: message.command });
       case 'ran':
         void saved.finally(() => {
           pending.get(message.id)?.(message.snapshot);
@@ -51,8 +51,7 @@ export function startRelay(): void {
     return sendFocus(focusedFrameId);
   });
 
-  chrome.runtime.onMessage.addListener((input: unknown, _sender, respond) => {
-    const message = v.parse(ToFrameSchema, input);
+  listenTo('frame', ToFrameSchema, (message, _sender, respond) => {
     switch (message.type) {
       case 'frame.prefs':
         page.send({ type: 'prefs', prefs: message.prefs });
@@ -73,6 +72,6 @@ export function startRelay(): void {
   });
 
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) void tell({ type: 'frame.active', active });
+    if (event.persisted) void tell({ to: 'background', type: 'frame.active', active });
   });
 }

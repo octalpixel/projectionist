@@ -14,6 +14,7 @@ import { soundPanel } from '../sound/panel';
 import { speedPanel } from '../speed/panel';
 import { subtitlesPanel } from '../subtitles/panel';
 import { tracksPanel } from '../tracks/panel';
+import '../shared/look.css';
 import './popup.css';
 
 type State = 'active' | 'empty' | 'off' | 'blocked' | 'files';
@@ -37,18 +38,34 @@ const stateOf = ({ prefs, snapshot }: TabView): State => {
   return snapshot ? 'active' : 'empty';
 };
 
+const PLAYER = chrome.runtime.getURL('player.html');
+
+const SITE_NAMES: Record<string, string> = { 'file:': 'Local files', 'player:': 'Video player' };
+
+async function openPlayer(): Promise<void> {
+  const [open] = await chrome.tabs.query({ url: PLAYER });
+  if (open?.id === undefined) await chrome.tabs.create({ url: PLAYER });
+  else {
+    await chrome.tabs.update(open.id, { active: true });
+    await chrome.windows.update(open.windowId, { focused: true });
+  }
+  window.close();
+}
+
 export async function openPopup(): Promise<void> {
   const site = find('h1', HTMLHeadingElement);
   const power = find('[role="switch"]', HTMLInputElement);
   const message = find('.message', HTMLParagraphElement);
   const error = find('.error', HTMLParagraphElement);
+  find('.player', HTMLButtonElement).addEventListener('click', () => void openPlayer());
   const show = (state: State): void => {
     document.body.dataset.state = state;
     message.textContent = MESSAGES[state];
   };
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined || !/^(https?|file):/.test(tab.url ?? '')) return show('blocked');
+  const isReachable = tab?.url === PLAYER || /^(https?|file):/.test(tab?.url ?? '');
+  if (tab?.id === undefined || !isReachable) return show('blocked');
   const tabId = tab.id;
   if (tab.url?.startsWith('file:') && !(await chrome.extension.isAllowedFileSchemeAccess())) return show('files');
 
@@ -59,7 +76,7 @@ export async function openPopup(): Promise<void> {
 
   const render = (view: TabView): void => {
     focusedFrameId = view.focusedFrameId;
-    site.textContent = view.site === 'file:' ? 'Local files' : view.site;
+    site.textContent = SITE_NAMES[view.site] ?? view.site;
     power.checked = view.prefs.enabled;
     if (view.snapshot) for (const panel of panels) panel.update(view.snapshot, view);
     error.textContent = view.snapshot?.error ?? '';
@@ -70,19 +87,19 @@ export async function openPopup(): Promise<void> {
   const ask = async (message: ToBackground): Promise<void> => render(await request(message));
 
   const runInFrame = async (command: Command, frameId: number): Promise<void> => {
-    const message: ToFrame = { type: 'frame.run', command };
+    const message: ToFrame = { to: 'frame', type: 'frame.run', command };
     const reply = await chrome.tabs.sendMessage(tabId, message, { frameId }).catch(() => null);
     const snapshot = v.parse(v.nullable(SnapshotSchema), reply);
-    const view = await request({ type: 'popup.open', tabId });
+    const view = await request({ to: 'background', type: 'popup.open', tabId });
     render({ ...view, snapshot: snapshot ?? view.snapshot });
   };
 
   const run = (command: Command): void => {
     if (focusedFrameId !== null) void runInFrame(command, focusedFrameId);
   };
-  const save = (patch: PrefsPatch): void => void ask({ type: 'popup.save', tabId, patch });
-  const capture = (): void => void ask({ type: 'popup.capture', tabId });
-  const release = (): void => void ask({ type: 'popup.release', tabId });
+  const save = (patch: PrefsPatch): void => void ask({ to: 'background', type: 'popup.save', tabId, patch });
+  const capture = (): void => void ask({ to: 'background', type: 'popup.capture', tabId });
+  const release = (): void => void ask({ to: 'background', type: 'popup.release', tabId });
   const panels = [
     speedPanel(run),
     soundPanel({ save, capture, release }),
@@ -94,5 +111,5 @@ export async function openPopup(): Promise<void> {
   find('main', HTMLElement).append(...panels.map((panel) => panel.element));
   power.addEventListener('change', () => save({ enabled: power.checked }));
 
-  await ask({ type: 'popup.open', tabId });
+  await ask({ to: 'background', type: 'popup.open', tabId });
 }

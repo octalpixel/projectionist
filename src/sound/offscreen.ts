@@ -1,5 +1,5 @@
-import * as v from 'valibot';
 import { ToOffscreenSchema, type SoundLevel, type ToOffscreen } from '../shared/protocol';
+import { listenTo } from '../shared/runtime';
 import { createSoundGraph, type SoundGraph } from './graph';
 
 type Capture = { stream: MediaStream; graph: SoundGraph };
@@ -29,9 +29,8 @@ export function startOffscreenSound(): void {
     }
   };
 
-  chrome.runtime.onMessage.addListener((input: unknown, _sender, respond) => {
-    if (!v.is(ToOffscreenSchema, input)) return false;
-    void run(input).finally(() => respond());
+  listenTo('offscreen', ToOffscreenSchema, (message, _sender, respond) => {
+    void run(message).finally(() => respond());
     return true;
   });
 }

@@ -7,6 +7,8 @@ import { playerOf } from '../video';
 import { formatOffset } from './format';
 import { parseSrt, type Cue } from './parse-srt';
 
+export { readSubtitleFile } from './read-file';
+
 type Loaded = { video: HTMLVideoElement; name: string; cues: Cue[]; offset: number };
 
 type Subtitles = {

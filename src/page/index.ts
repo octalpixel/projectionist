@@ -28,7 +28,7 @@ import { trackMedia } from '../video';
 
 const formatSkip = (seconds: number): string => `${seconds < 0 ? '−' : '+'}${Math.abs(seconds)} s`;
 
-export function startPage(): void {
+export function startPage(): (command: Command) => Promise<Snapshot | null> {
   let prefs: Prefs = { ...DEFAULT_PREFS, enabled: false };
   let focus: Focus = 'none';
   let relay: Channel<FromPage> | undefined;
@@ -154,4 +154,6 @@ export function startPage(): void {
       relay = channel;
     },
   );
+
+  return run;
 }

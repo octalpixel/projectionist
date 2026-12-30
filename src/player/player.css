@@ -1,0 +1,100 @@
+body {
+  display: flex;
+  height: 100vh;
+}
+
+main {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  place-items: center;
+}
+
+video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.toggle {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+main:hover .toggle,
+.toggle:focus-visible {
+  opacity: 1;
+}
+
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 340px;
+  padding: 16px;
+  border-left: 1px solid var(--line);
+}
+
+.controls {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+ol {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  flex: 1;
+  margin: 0;
+  padding: 8px 0 0;
+  overflow: auto;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+li[aria-current='true'] {
+  border-color: var(--accent);
+}
+
+li button {
+  min-width: 32px;
+  background: none;
+}
+
+.name {
+  height: auto;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.problem {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0 8px 4px;
+  color: var(--accent);
+}
+
+.problem:empty {
+  display: none;
+}

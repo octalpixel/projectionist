@@ -1,0 +1,111 @@
+import type { Command } from '../shared/protocol';
+import { readSubtitleFile } from '../subtitles';
+import { publishPlayer } from '../tracks';
+import { subtitlesFor, subtitlesIn, videosIn } from './files';
+import { openFile, UnplayableFile } from './open-file';
+import { keyOf, positionOf, savePosition } from './positions';
+import { openStream } from './stream';
+import { createView, type QueueItem } from './view';
+
+export function startPlayer(run: (command: Command) => Promise<unknown>): void {
+  let queue: QueueItem[] = [];
+  let subtitles: File[] = [];
+  let current: QueueItem | null = null;
+  let playing = new AbortController();
+
+  const { video, render } = createView({
+    add(files) {
+      const added = videosIn(files).map((file) => ({ file, problem: '' }));
+      queue = [...queue, ...added];
+      subtitles = [...subtitles, ...subtitlesIn(files)];
+      const [first] = added;
+      if (first && (!current || video.ended)) void play(first);
+      else render(queue, current);
+    },
+    play: (item) => void play(item),
+    move(item, to) {
+      if (to < 0 || to >= queue.length) return;
+      queue = queue.filter((other) => other !== item).toSpliced(to, 0, item);
+      render(queue, current);
+    },
+    remove(item) {
+      const next = neighbor(item, 1);
+      queue = queue.filter((other) => other !== item);
+      if (item === current) void play(next);
+      else render(queue, current);
+    },
+    clear() {
+      queue = [];
+      subtitles = [];
+      void play(null);
+    },
+    previous: () => go(-1),
+    next: () => go(1),
+  });
+
+  function neighbor(item: QueueItem, distance: -1 | 1): QueueItem | null {
+    return queue[queue.indexOf(item) + distance] ?? null;
+  }
+
+  function go(distance: -1 | 1): void {
+    const item = current && neighbor(current, distance);
+    if (item) void play(item);
+  }
+
+  const remember = (): void => {
+    if (current) savePosition(current.file, video);
+  };
+
+  const skip = (item: QueueItem, problem: string): void => {
+    item.problem = problem;
+    void play(neighbor(item, 1));
+  };
+
+  const loadSubtitles = async (item: QueueItem, signal: AbortSignal): Promise<void> => {
+    const file = subtitlesFor(item.file, subtitles);
+    if (!file) return;
+    const text = await readSubtitleFile(file);
+    if (!signal.aborted) await run({ type: 'subtitles.load', name: file.name, text });
+  };
+
+  async function start(item: QueueItem, signal: AbortSignal): Promise<void> {
+    const media = await openFile(item.file);
+    if (signal.aborted) return;
+    video.addEventListener('play', () => void loadSubtitles(item, signal), { signal, once: true });
+    video.addEventListener('error', () => skip(item, 'Chrome cannot play this file.'), { signal });
+    const stream = await openStream(video, media, positionOf(item.file), signal);
+    if (!stream) return;
+    const tracks = () =>
+      media.sounds.map(({ language, title }, index) => ({
+        language,
+        label: title,
+        active: index === stream.currentSound(),
+        choose: () => stream.chooseSound(index),
+      }));
+    publishPlayer(video, { videoKey: keyOf(item.file), tracks }, signal);
+  }
+
+  async function play(item: QueueItem | null): Promise<void> {
+    remember();
+    playing.abort();
+    playing = new AbortController();
+    const { signal } = playing;
+    current = item;
+    render(queue, current);
+    video.removeAttribute('src');
+    video.load();
+    if (!item) return;
+    item.problem = '';
+    await start(item, signal).catch((error: unknown) => {
+      if (!(error instanceof UnplayableFile)) throw error;
+      if (!signal.aborted) skip(item, error.message);
+    });
+  }
+
+  video.addEventListener('ended', () => go(1));
+  video.addEventListener('pause', remember);
+  window.addEventListener('pagehide', remember);
+  navigator.mediaSession.setActionHandler('nexttrack', () => go(1));
+  navigator.mediaSession.setActionHandler('previoustrack', () => go(-1));
+  render(queue, current);
+}

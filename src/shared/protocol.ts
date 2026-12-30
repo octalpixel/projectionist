@@ -89,36 +89,43 @@ export const FromPageSchema = v.variant('type', [
 ]);
 
 export const ToFrameSchema = v.variant('type', [
-  v.strictObject({ type: v.literal('frame.prefs'), prefs: PrefsSchema }),
-  v.strictObject({ type: v.literal('frame.focus'), frameId: v.nullable(v.number()) }),
-  v.strictObject({ type: v.literal('frame.captured'), captured: v.boolean() }),
-  v.strictObject({ type: v.literal('frame.run'), command: v.nullable(CommandSchema) }),
+  v.strictObject({ to: v.literal('frame'), type: v.literal('frame.prefs'), prefs: PrefsSchema }),
+  v.strictObject({ to: v.literal('frame'), type: v.literal('frame.focus'), frameId: v.nullable(v.number()) }),
+  v.strictObject({ to: v.literal('frame'), type: v.literal('frame.captured'), captured: v.boolean() }),
+  v.strictObject({ to: v.literal('frame'), type: v.literal('frame.run'), command: v.nullable(CommandSchema) }),
 ]);
 
 export const ToBackgroundSchema = v.variant('type', [
-  v.strictObject({ type: v.literal('frame.ready') }),
-  v.strictObject({ type: v.literal('frame.active'), active: v.boolean() }),
-  v.strictObject({ type: v.literal('frame.save'), patch: PrefsPatchSchema }),
-  v.strictObject({ type: v.literal('frame.forward'), command: CommandSchema }),
-  v.strictObject({ type: v.literal('popup.open'), tabId: v.number() }),
+  v.strictObject({ to: v.literal('background'), type: v.literal('frame.ready') }),
+  v.strictObject({ to: v.literal('background'), type: v.literal('frame.active'), active: v.boolean() }),
+  v.strictObject({ to: v.literal('background'), type: v.literal('frame.save'), patch: PrefsPatchSchema }),
+  v.strictObject({ to: v.literal('background'), type: v.literal('frame.forward'), command: CommandSchema }),
+  v.strictObject({ to: v.literal('background'), type: v.literal('popup.open'), tabId: v.number() }),
   v.strictObject({
+    to: v.literal('background'),
     type: v.literal('popup.save'),
     tabId: v.number(),
     patch: PrefsPatchSchema,
   }),
-  v.strictObject({ type: v.literal('popup.capture'), tabId: v.number() }),
-  v.strictObject({ type: v.literal('popup.release'), tabId: v.number() }),
+  v.strictObject({ to: v.literal('background'), type: v.literal('popup.capture'), tabId: v.number() }),
+  v.strictObject({ to: v.literal('background'), type: v.literal('popup.release'), tabId: v.number() }),
 ]);
 
 export const ToOffscreenSchema = v.variant('type', [
   v.strictObject({
+    to: v.literal('offscreen'),
     type: v.literal('offscreen.start'),
     tabId: v.number(),
     streamId: v.string(),
     level: SoundLevelSchema,
   }),
-  v.strictObject({ type: v.literal('offscreen.level'), tabId: v.number(), level: SoundLevelSchema }),
-  v.strictObject({ type: v.literal('offscreen.stop'), tabId: v.number() }),
+  v.strictObject({
+    to: v.literal('offscreen'),
+    type: v.literal('offscreen.level'),
+    tabId: v.number(),
+    level: SoundLevelSchema,
+  }),
+  v.strictObject({ to: v.literal('offscreen'), type: v.literal('offscreen.stop'), tabId: v.number() }),
 ]);
 
 export const TabViewSchema = v.strictObject({

@@ -138,6 +138,7 @@ test('a zoomed video stays visible when the element around it has no height', as
     if (video) Object.assign(video.style, { position: 'absolute', width: '640px', height: '360px' });
   });
   await play(page);
+  await pauseAt(page, 0.4);
   const popup = await openPopup(page);
   await openPicture(popup);
   await popup.getByRole('slider', { name: 'Zoom' }).fill('1.5');

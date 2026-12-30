@@ -22,8 +22,8 @@ Files in `src/entrypoints` only connect these parts.
 
 ## Contracts
 
-- `src/shared/protocol.ts` is the only definition of messages. Types come from the schemas. Every receiver parses its input, and unknown input throws.
-- `src/shared/prefs.ts` is the only definition of saved settings. Settings are stored per site under `site:<hostname>`. The site is the tab's hostname, also for videos inside frames.
+- `src/shared/protocol.ts` is the only definition of messages. Types come from the schemas. Every runtime message names its receiver in `to`: `background`, `offscreen` or `frame`. `listenTo` in `src/shared/runtime.ts` ignores a message for another receiver and parses its own messages strictly. Unknown input for that receiver throws.
+- `src/shared/prefs.ts` is the only definition of saved settings. Settings are stored per site under `site:<hostname>`. The site is the tab's hostname, also for videos inside frames. Local files share `file:`. The extension player uses `player:`.
 - A `Command` asks the active video to do something. A `Snapshot` describes its state. Every command returns a new snapshot.
 
 ## Facts that shape the design
@@ -131,3 +131,17 @@ Files in `src/entrypoints` only connect these parts.
 - While a file is loaded, the text is drawn on each animation frame. This covers playing, seeking, scrolling, resizing and fullscreen with no listeners. A hidden tab gets no animation frames.
 - The text is drawn in the overlay and not with the browser's own text tracks, because those would be zoomed, mirrored and dimmed with the picture, and site players change them. It sits at the bottom of the part of the video that its player shows.
 - The badge and the subtitles share one top-layer popover. It is open while one of them has text. Text is set with `textContent`, so markup in a file cannot create elements.
+
+## Player (`src/player`)
+
+- `src/entrypoints/player/` is an extension page. Content scripts do not run there, so the page starts the page script and the relay itself. All features then work as on a website. Its settings are saved under the site `player:`.
+- The player page, the offscreen page, the background and the popup share `chrome.runtime.onMessage`. That is why each message names its receiver.
+- `openFile` reads a file with Mediabunny and finds the tracks that Chrome can play. `openStream` copies their packets, without encoding, into fragmented MP4 for Media Source Extensions. A track that Chrome accepts only in WebM is copied into WebM. Picture and sound have their own buffer, so their containers can differ.
+- One stream lives as long as its file. A seek outside the buffer, or another audio track, only refills the buffers. A new MediaSource would fire `emptied`, and that ends the loop, the zoom and the subtitles.
+- A buffer is filled until 10 s ahead of the playhead. Chrome removes played parts itself when a buffer is full (about 150 MB for video). More seconds ahead could fill it with unplayed video and make `appendBuffer` throw.
+- A refill waits for the last one to stop, empties the buffer, and calls `changeType`, which also resets the parser after a fragment that was cut off. `remove` opens a finished MediaSource again, so the stream must end again when both buffers are complete.
+- One `AbortController` per file stops everything that belongs to it.
+- `publishPlayer` in `src/tracks` gives the page's own tracks to the audio track feature.
+- A file that Chrome cannot play shows the reason in the queue, and the next file plays.
+- The last 200 positions are in `localStorage`, under name, size and change time. They are saved on pause, on a change of file, and when the page closes. A file starts from zero when less than 5% or more than 95% was watched. The queue is not saved.
+- A `.srt` file in the queue is loaded for the video with the same name. `Film.srt` comes before `Film.en.srt`.

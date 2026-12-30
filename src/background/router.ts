@@ -10,6 +10,7 @@ import {
   type ToBackground,
   type ToFrame,
 } from '../shared/protocol';
+import { listenTo } from '../shared/runtime';
 import { readPrefs, savePrefs } from './site-prefs';
 import { captureTab, isCaptured, releaseTab, updateCaptureLevel, watchCaptures } from './tab-capture';
 import { focusedFrame, setFocusedFrame } from './tab-focus';
@@ -25,13 +26,13 @@ const frameOf = (sender: chrome.runtime.MessageSender): Frame => {
 
 async function moveFocus(tabId: number, frameId: number | null): Promise<void> {
   await setFocusedFrame(tabId, frameId);
-  await broadcast(tabId, { type: 'frame.focus', frameId });
+  await broadcast(tabId, { to: 'frame', type: 'frame.focus', frameId });
 }
 
 async function runInFocusedFrame(tabId: number, command: Command | null): Promise<Snapshot | null> {
   const frameId = await focusedFrame(tabId);
   if (frameId === null) return null;
-  const message: ToFrame = { type: 'frame.run', command };
+  const message: ToFrame = { to: 'frame', type: 'frame.run', command };
   const reply = await chrome.tabs.sendMessage(tabId, message, { frameId }).catch(async () => {
     await moveFocus(tabId, null);
     return null;
@@ -68,7 +69,7 @@ async function reportActive({ tabId, frameId }: Frame, active: boolean): Promise
 
 async function saveForTab(tabId: number, patch: PrefsPatch): Promise<TabView> {
   const prefs = await savePrefs(await siteOfTab(tabId), patch);
-  await broadcast(tabId, { type: 'frame.prefs', prefs });
+  await broadcast(tabId, { to: 'frame', type: 'frame.prefs', prefs });
   await updateCaptureLevel(tabId);
   return viewTab(tabId);
 }
@@ -99,8 +100,8 @@ async function handle(message: ToBackground, sender: chrome.runtime.MessageSende
 }
 
 export function startRouter(): void {
-  chrome.runtime.onMessage.addListener((input: unknown, sender, respond) => {
-    void handle(v.parse(ToBackgroundSchema, input), sender).then(respond, (error: unknown) => {
+  listenTo('background', ToBackgroundSchema, (message, sender, respond) => {
+    void handle(message, sender).then(respond, (error: unknown) => {
       respond();
       throw error;
     });

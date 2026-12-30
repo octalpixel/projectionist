@@ -2,6 +2,7 @@ import type { ToFrame } from '../shared/protocol';
 
 export const siteOf = (address: string | undefined): string => {
   const url = new URL(address ?? 'about:blank');
+  if (url.protocol === 'chrome-extension:') return 'player:';
   return url.hostname || url.protocol;
 };
 

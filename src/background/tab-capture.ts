@@ -36,17 +36,23 @@ export const captureTab = (tabId: number): Promise<void> =>
         justification: 'Play the boosted sound of a captured tab.',
       });
     }
-    await tellOffscreen({ type: 'offscreen.start', tabId, streamId, level: levelOf(await readPrefs(site)) });
+    await tellOffscreen({
+      to: 'offscreen',
+      type: 'offscreen.start',
+      tabId,
+      streamId,
+      level: levelOf(await readPrefs(site)),
+    });
     await chrome.storage.session.set({ [captureKey(tabId)]: site });
-    await broadcast(tabId, { type: 'frame.captured', captured: true });
+    await broadcast(tabId, { to: 'frame', type: 'frame.captured', captured: true });
   });
 
 export const releaseTab = (tabId: number): Promise<void> =>
   inOrder(async () => {
     if (!(await isCaptured(tabId))) return;
-    await tellOffscreen({ type: 'offscreen.stop', tabId });
+    await tellOffscreen({ to: 'offscreen', type: 'offscreen.stop', tabId });
     await chrome.storage.session.remove(captureKey(tabId));
-    await broadcast(tabId, { type: 'frame.captured', captured: false });
+    await broadcast(tabId, { to: 'frame', type: 'frame.captured', captured: false });
     const stored = Object.keys(await chrome.storage.session.get(null));
     if (!stored.some((key) => key.startsWith(CAPTURE))) await chrome.offscreen.closeDocument();
   });
@@ -55,7 +61,7 @@ export const updateCaptureLevel = (tabId: number): Promise<void> =>
   inOrder(async () => {
     if (!(await isCaptured(tabId))) return;
     const level = levelOf(await readPrefs(await siteOfTab(tabId)));
-    await tellOffscreen({ type: 'offscreen.level', tabId, level });
+    await tellOffscreen({ to: 'offscreen', type: 'offscreen.level', tabId, level });
   });
 
 async function matchWindow({ tabId, fullscreen }: chrome.tabCapture.CaptureInfo): Promise<void> {

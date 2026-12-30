@@ -27,6 +27,7 @@
     "wxt": "0.21.5"
   },
   "dependencies": {
+    "mediabunny": "1.66.8",
     "valibot": "^1.6.0"
   }
 }

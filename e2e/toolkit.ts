@@ -90,7 +90,9 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
       });
       const popup = await context.newPage();
       await popup.addInitScript((target) => {
-        chrome.tabs.query = (() => Promise.resolve([target])) as typeof chrome.tabs.query;
+        const query = chrome.tabs.query.bind(chrome.tabs);
+        chrome.tabs.query = ((filter: chrome.tabs.QueryInfo) =>
+          filter.active ? Promise.resolve([target]) : query(filter)) as typeof chrome.tabs.query;
       }, tab);
       await popup.goto(new URL('/popup.html', background.url()).href);
       return popup;
@@ -122,6 +124,13 @@ export const brightnessGrid = async (page: Page, selector: string): Promise<Grid
       [0, 1, 2].reduce((sum, channel) => sum + (data[(y * 32 + x) * 4 + channel] ?? 0), 0) / 3;
     return Array.from({ length: 18 }, (_row, y) => Array.from({ length: 32 }, (_column, x) => brightness(x, y)));
   }, image.toString('base64'));
+};
+
+export const shownText = async (page: Page): Promise<string> => {
+  const session = await page.context().newCDPSession(page);
+  const { nodes } = await session.send('Accessibility.getFullAXTree');
+  await session.detach();
+  return nodes.map((node) => String(node.name?.value ?? '')).join('\n');
 };
 
 export const pauseAt = async (page: Page | FrameLocator, time: number): Promise<void> => {

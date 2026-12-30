@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { brightnessGrid, expect, pauseAt, test } from './toolkit';
+import { brightnessGrid, expect, pauseAt, shownText, test } from './toolkit';
 
 const BLOCKS = '█'.repeat(12);
 
@@ -24,13 +24,6 @@ const loadFile = async (popup: Page, name: string, body: Buffer | string): Promi
   }
   await popup.getByRole('button', { name: 'Load .srt file' }).click();
   await (await chooser).setFiles({ name, mimeType: 'application/x-subrip', buffer: Buffer.from(body) });
-};
-
-const shownText = async (page: Page): Promise<string> => {
-  const session = await page.context().newCDPSession(page);
-  const { nodes } = await session.send('Accessibility.getFullAXTree');
-  await session.detach();
-  return nodes.map((node) => String(node.name?.value ?? '')).join('\n');
 };
 
 const whiteCells = async (page: Page, selector: string): Promise<number> =>

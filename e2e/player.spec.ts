@@ -1,0 +1,204 @@
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { BrowserContext, Page, Worker } from '@playwright/test';
+import { expect, frameTimes, hears, lastFrame, playsOn, recordFrames, shownText, speedOf, test } from './toolkit';
+
+const MEDIA = join(import.meta.dirname, 'fixtures/media/player');
+
+const openPlayer = async (context: BrowserContext, background: Worker): Promise<Page> => {
+  const page = await context.newPage();
+  await page.goto(new URL('/player.html', background.url()).href);
+  return page;
+};
+
+const addFiles = async (page: Page, ...names: string[]): Promise<void> => {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add files' }).click();
+  await (await chooser).setFiles(names.map((name) => join(MEDIA, name)));
+};
+
+const drop = async (page: Page, target: string, files: string[]): Promise<void> => {
+  const box = await page.locator(target).boundingBox();
+  if (!box) throw new Error('Nothing to drop on');
+  const session = await page.context().newCDPSession(page);
+  const data = { items: [], files, dragOperationsMask: 1 };
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+    await session.send('Input.dispatchDragEvent', { type, x: box.x + 20, y: box.y + 10, data });
+  }
+  await session.detach();
+};
+
+const seek = (page: Page, time: number): Promise<void> =>
+  page.locator('video').evaluate((video: HTMLVideoElement, target) => {
+    video.currentTime = target;
+  }, time);
+
+const timeOf = (page: Page): Promise<number> =>
+  page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime);
+
+const secondsAhead = (page: Page): Promise<number> =>
+  page
+    .locator('video')
+    .evaluate(({ buffered, currentTime }: HTMLVideoElement) =>
+      buffered.length === 0 ? 0 : buffered.end(buffered.length - 1) - currentTime,
+    );
+
+const names = (page: Page) => page.locator('li .name');
+
+test('files play one after the other, and the speed and the audio language stay', async ({
+  context,
+  background,
+  openPopup,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'first.mkv', 'second.mp4');
+  await hears(page, 440);
+  const popup = await openPopup(page);
+  await expect(popup.getByRole('heading', { level: 1 })).toHaveText('Video player');
+  await popup.getByRole('button', { name: '1.25×' }).click();
+  await popup.getByLabel('Audio track').selectOption({ label: 'Spanish' });
+  await page.bringToFront();
+  await expect(page).toHaveTitle('second.mp4');
+  await hears(page, 880);
+  expect(await speedOf(page)).toBe(1.25);
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.ended)).toBe(true);
+});
+
+test('an audio switch changes the tone and does not skip a frame of the picture', async ({
+  context,
+  background,
+  openPopup,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'long.mp4');
+  await hears(page, 440);
+  const popup = await openPopup(page);
+  await expect(popup.getByLabel('Audio track')).toBeVisible();
+  await page.bringToFront();
+  await recordFrames(page);
+  await popup.getByLabel('Audio track').selectOption({ label: 'Spanish' });
+  await hears(page, 880);
+  await playsOn(page);
+  const times = await frameTimes(page);
+  const steps = times.slice(1).map((time, index) => time - (times[index] ?? 0));
+  expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...steps)).toBeLessThan(0.5);
+});
+
+test('a seek far away shows the right frame and keeps the sound, the subtitles and the zoom', async ({
+  context,
+  background,
+  openPopup,
+}, testInfo) => {
+  const folder = testInfo.outputPath('Films');
+  await mkdir(join(folder, 'Season 1'), { recursive: true });
+  await copyFile(join(MEDIA, 'long.mp4'), join(folder, 'Season 1', 'Film.mp4'));
+  await copyFile(join(MEDIA, 'second.mp4'), join(folder, 'Other.mp4'));
+  await writeFile(join(folder, 'Season 1', 'Film.en.srt'), '1\n00:01:00,000 --> 00:01:20,000\nFilm subtitle\n');
+  await writeFile(join(folder, 'notes.txt'), 'not a video');
+  const page = await openPlayer(context, background);
+  await drop(page, 'main', [folder]);
+  await expect(names(page)).toHaveText(['Film.mp4', 'Other.mp4']);
+  await hears(page, 440);
+  const popup = await openPopup(page);
+  await popup.getByLabel('Audio track').selectOption({ label: 'Spanish' });
+  await popup.locator('summary', { hasText: 'Picture' }).click();
+  await popup.getByRole('slider', { name: 'Zoom' }).fill('1.5');
+  await expect(popup.getByRole('button', { name: 'Reset picture' })).toBeVisible();
+  await page.bringToFront();
+  await recordFrames(page);
+  await seek(page, 62);
+  await expect.poll(() => lastFrame(page)).toBeGreaterThan(62);
+  expect(await lastFrame(page)).toBeLessThan(66);
+  await expect.poll(() => shownText(page)).toContain('Film subtitle');
+  await hears(page, 880);
+  await seek(page, 4);
+  await expect.poll(() => lastFrame(page)).toBeLessThan(10);
+  await playsOn(page);
+  await hears(page, 880);
+  const reopened = await openPopup(page);
+  await expect(reopened.getByText('Film.en.srt')).toBeVisible();
+  await expect(reopened.getByRole('slider', { name: 'Zoom' })).toHaveValue('1.5');
+});
+
+test('the queue is sorted, can be changed with the keyboard, takes dropped files, and can be hidden', async ({
+  context,
+  background,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'EP 10.mp4', 'EP 2.mp4');
+  await expect(names(page)).toHaveText(['EP 2.mp4', 'EP 10.mp4']);
+  await page.getByRole('button', { name: 'Move EP 10.mp4 up' }).press('Enter');
+  await expect(names(page)).toHaveText(['EP 10.mp4', 'EP 2.mp4']);
+  await drop(page, 'li >> nth=0', [join(MEDIA, 'long.mp4')]);
+  await expect(names(page)).toHaveText(['EP 10.mp4', 'EP 2.mp4', 'long.mp4']);
+  await page.getByText('EP 10.mp4').dragTo(page.getByText('long.mp4'));
+  await expect(names(page)).toHaveText(['EP 2.mp4', 'long.mp4', 'EP 10.mp4']);
+  await page.getByRole('button', { name: 'Remove EP 10.mp4' }).press('Enter');
+  await expect(names(page)).toHaveText(['EP 2.mp4', 'long.mp4']);
+  await page.getByRole('button', { name: 'Remove EP 2.mp4' }).press('Enter');
+  await expect(page).toHaveTitle('long.mp4');
+  await playsOn(page);
+  await page.getByRole('button', { name: 'Hide queue' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Add files' })).toBeHidden();
+  await page.getByRole('button', { name: 'Show queue' }).press('Enter');
+  await page.getByRole('button', { name: 'Clear' }).press('Enter');
+  await expect(page.getByText('Drop videos or a folder here')).toBeVisible();
+});
+
+test('a file that cannot play shows the reason, and the next one plays, also without sound', async ({
+  context,
+  background,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'dts.mkv', 'silent.webm');
+  await expect(page.locator('li', { hasText: 'dts.mkv' })).toContainText('Chrome cannot play DTS sound.');
+  await expect(page).toHaveTitle('silent.webm');
+  await playsOn(page);
+});
+
+test('a file continues where it was closed, also after a reload', async ({ context, background }) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'long.mp4');
+  await playsOn(page);
+  await seek(page, 40);
+  await playsOn(page);
+  await page.reload();
+  await addFiles(page, 'long.mp4');
+  await expect.poll(() => timeOf(page)).toBeGreaterThan(40);
+  await playsOn(page);
+  expect(await timeOf(page)).toBeLessThan(50);
+});
+
+test('boosted sound and a screenshot work, and only a few seconds are read ahead', async ({
+  context,
+  background,
+  openPopup,
+}) => {
+  const page = await openPlayer(context, background);
+  await addFiles(page, 'long.mp4');
+  await playsOn(page);
+  expect(await secondsAhead(page)).toBeGreaterThan(5);
+  expect(await secondsAhead(page)).toBeLessThan(15);
+  const popup = await openPopup(page);
+  await popup.getByRole('slider', { name: 'Boost' }).fill('2');
+  await expect(popup.getByLabel('Current boost')).toHaveText('200%');
+  const saved = page.waitForEvent('download');
+  await popup.getByRole('button', { name: 'Screenshot' }).click();
+  expect((await saved).suggestedFilename()).toMatch(/\.png$/);
+  await page.bringToFront();
+  await playsOn(page);
+  await hears(page, 440);
+});
+
+test('the popup opens one player, also from a page that Chrome protects', async ({ context, openPopup }) => {
+  const page = await context.newPage();
+  await page.goto('chrome://version');
+  const opened = context.waitForEvent('page', (other) => other.url().endsWith('/player.html'));
+  await (await openPopup(page)).getByRole('button', { name: 'Open player' }).click();
+  const player = await opened;
+  await expect(player.getByText('Drop videos or a folder here')).toBeVisible();
+  await (await openPopup(page)).getByRole('button', { name: 'Open player' }).click();
+  await expect.poll(() => player.evaluate(() => document.visibilityState)).toBe('visible');
+  expect(context.pages().filter((other) => other.url().endsWith('/player.html'))).toHaveLength(1);
+});

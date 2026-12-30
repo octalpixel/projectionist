@@ -7,10 +7,13 @@ import { jwPlayer } from './jwplayer';
 import { languageName, numberRepeats } from './names';
 import { nativePlayer } from './native';
 import { netflixAudio } from './netflix';
+import { ownPlayer } from './own-player';
 import type { AudioPlayer, FindPlayer } from './player';
 import { shakaPlayer } from './shaka';
 import { videoJsPlayer } from './videojs';
 import { youtubePlayer } from './youtube';
+
+export { publishPlayer } from './own-player';
 
 const SWITCH_LIMIT_MS = 3500;
 const SWITCH_CHECK_MS = 100;
@@ -22,10 +25,19 @@ type Tracks = {
   select(media: HTMLMediaElement, id: string): Promise<boolean>;
 };
 
-const sitePlayers: FindPlayer[] = [youtubePlayer, netflixAudio, jwPlayer, videoJsPlayer, hlsPlayer, shakaPlayer];
+const players: FindPlayer[] = [
+  ownPlayer,
+  youtubePlayer,
+  netflixAudio,
+  jwPlayer,
+  videoJsPlayer,
+  hlsPlayer,
+  shakaPlayer,
+  nativePlayer,
+];
 
 const playerOf = (media: HTMLMediaElement): AudioPlayer | null => {
-  for (const find of [...sitePlayers, nativePlayer]) {
+  for (const find of players) {
     const player = find(media);
     if (player) return player;
   }
