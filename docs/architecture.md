@@ -5,9 +5,10 @@ One Chrome extension (Manifest V3, WXT, TypeScript) that controls the video you 
 ## Where code runs
 
 ```
-Popup ──► Background ──► Relay (isolated) ──► Page script (page's own world)
-             ▲               │                        │
-             └── saves ◄─────┴──────── reports ◄──────┘
+Popup ── settings, view ──► Background ──► Relay (isolated) ──► Page script (page's own world)
+  │                             ▲              ▲ │                     │
+  │                             └── saves ◄────│─┴───── reports ◄──────┘
+  └── commands ────────────────────────────────┘
 ```
 
 | Part | Folder | Job |
@@ -15,7 +16,7 @@ Popup ──► Background ──► Relay (isolated) ──► Page script (pag
 | Page script | `src/page`, feature folders | Finds videos and changes them. It runs in the page's world because YouTube, Netflix and web players expose their controls only there. It has no extension access. |
 | Relay | `src/relay` | Connects the page script to the background. It holds no video logic. |
 | Background | `src/background` | The only writer of saved settings. It knows which frame has the active video in each tab. |
-| Popup | `src/popup` | Shows the active video's state and sends commands. |
+| Popup | `src/popup` | Shows the active video's state. It sends commands to the focused frame and settings to the background. |
 
 Files in `src/entrypoints` only connect these parts.
 
@@ -81,7 +82,7 @@ Files in `src/entrypoints` only connect these parts.
 - A saved `audio` of `null` means that the user has never picked, and then the site controls the track.
 - The page applies a saved choice once for each `videoKey`, when the adapter reports a ready list. `playing` and `timeupdate` are the signal that the player may be ready. After that it does not switch again for the same video, so a change in the site's own menu stays.
 - A popup pick of the original track saves `{ type: 'original' }`. Any other pick saves that track's language. `Forget` writes `audio: null` and leaves the current video alone.
-- `Snapshot.tracks` is `null` when this video has no usable track list. `Snapshot.trackError` is true only on the snapshot returned from a failed popup switch.
+- `Snapshot.tracks` is `null` when this video has no usable track list.
 - The saved name is the label that the site showed when the user picked. The popup shows it, because the current track can differ from the remembered one.
 
 ## YouTube audio tracks (checked live on 2026-12-30)
@@ -94,3 +95,13 @@ Files in `src/entrypoints` only connect these parts.
 - Ready means more than one track, a current ID that is in the list, and no `ad-showing` class on the player.
 - A track switch can reset `playbackRate`. The saved speed is applied again by the speed control.
 - These methods are page code. A method that is missing, throws or returns an unknown shape means that track selection is not available.
+
+## Playback (`src/playback`)
+
+- Every command returns an `Outcome`: a badge, a reason why it failed, or nothing. The video shows both as a badge. The popup also shows the reason, from `Snapshot.error`.
+- `requestPictureInPicture()` needs a recent user action in the video's own frame. Chrome passes the popup's click on with a message only when the popup sends it straight to that frame. The background loses it. So the popup sends all commands straight to the focused frame. A shortcut that is forwarded from another frame has no user action, and the user is told to click the video.
+- Playwright's `evaluate` counts as a user action in the page. A test about user actions must first wait until `navigator.userActivation.isActive` is false.
+- A loop runs code on each frame only while a complete loop exists. `timeupdate` also checks it, because frame callbacks stop in a hidden tab. A seek more than 0.5 s outside the loop ends it, and so does new media.
+- After a pause, the visible frame can be one ahead of `currentTime`. Frame step starts from the timestamp of `new VideoFrame(video)`, which is the visible frame. Media that the page may not read throws `SecurityError`; then a seek to `currentTime` makes the two agree.
+- One step back seeks to just before the start of the visible frame. One step forward uses the length of the last step. The first step moves forward in parts of 1/120 s until another frame shows.
+- A screenshot of media with `mediaKeys` would be black, so nothing is saved. A tainted canvas means that the site blocks screenshots.

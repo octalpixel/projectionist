@@ -27,13 +27,29 @@ export const CommandSchema = v.variant('type', [
     seconds: v.pipe(v.number(), v.minValue(-600), v.maxValue(600)),
   }),
   v.strictObject({ type: v.literal('track.select'), id: v.pipe(v.string(), v.minLength(1)) }),
+  v.strictObject({ type: v.literal('pip.toggle') }),
+  v.strictObject({ type: v.literal('loop.mark') }),
+  v.strictObject({ type: v.literal('frame.step'), direction: v.picklist([-1, 1]) }),
+  v.strictObject({ type: v.literal('screenshot') }),
 ]);
+
+const LoopSchema = v.strictObject({
+  start: v.number(),
+  end: v.nullable(v.number()),
+});
+
+const PlaybackSchema = v.strictObject({
+  video: v.boolean(),
+  pip: v.boolean(),
+  loop: v.nullable(LoopSchema),
+});
 
 export const SnapshotSchema = v.strictObject({
   speed: v.number(),
   soundRoute: SoundRouteSchema,
   tracks: v.nullable(TrackListSchema),
-  trackError: v.boolean(),
+  error: v.nullable(v.string()),
+  playback: PlaybackSchema,
 });
 
 export const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);
@@ -70,11 +86,6 @@ export const ToBackgroundSchema = v.variant('type', [
   v.strictObject({ type: v.literal('frame.forward'), command: CommandSchema }),
   v.strictObject({ type: v.literal('popup.open'), tabId: v.number() }),
   v.strictObject({
-    type: v.literal('popup.run'),
-    tabId: v.number(),
-    command: CommandSchema,
-  }),
-  v.strictObject({
     type: v.literal('popup.save'),
     tabId: v.number(),
     patch: PrefsPatchSchema,
@@ -99,6 +110,7 @@ export const TabViewSchema = v.strictObject({
   prefs: PrefsSchema,
   snapshot: v.nullable(SnapshotSchema),
   captured: v.boolean(),
+  focusedFrameId: v.nullable(v.number()),
 });
 
 export type SoundRoute = v.InferOutput<typeof SoundRouteSchema>;
@@ -106,6 +118,7 @@ export type SoundLevel = v.InferOutput<typeof SoundLevelSchema>;
 export type ToOffscreen = v.InferOutput<typeof ToOffscreenSchema>;
 export type Track = v.InferOutput<typeof TrackSchema>;
 export type TrackList = v.InferOutput<typeof TrackListSchema>;
+export type Loop = v.InferOutput<typeof LoopSchema>;
 export type Command = v.InferOutput<typeof CommandSchema>;
 export type Snapshot = v.InferOutput<typeof SnapshotSchema>;
 export type Focus = v.InferOutput<typeof FocusSchema>;

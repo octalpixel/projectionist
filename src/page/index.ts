@@ -1,7 +1,15 @@
 import { listenKeys } from '../keys';
 import { showBadge } from '../overlay';
-import { seekBy } from '../playback/seek';
+import {
+  createLoops,
+  isInPictureInPicture,
+  saveScreenshot,
+  seekBy,
+  stepFrame,
+  togglePictureInPicture,
+} from '../playback';
 import { acceptChannel, type Channel } from '../shared/channel';
+import type { Outcome } from '../shared/outcome';
 import { DEFAULT_PREFS, type Prefs, type PrefsStore } from '../shared/prefs';
 import {
   ToPageSchema,
@@ -40,51 +48,62 @@ export function startPage(): void {
   const speed = createSpeedControl(store);
   const sound = createPageSound(store);
   const tracks = createTracks(store);
+  const loops = createLoops(() => prefs.enabled);
   const tracker = trackMedia({
     found: (media) => {
       speed.attach(media);
       sound.attach(media);
       tracks.attach(media);
+      loops.attach(media);
     },
     activeChanged: (media) => relay?.send({ type: 'active', active: media !== null }),
   });
 
-  const execute = (media: HTMLMediaElement, command: Exclude<Command, { type: 'track.select' }>): string | null => {
+  const execute = async (media: HTMLMediaElement, command: Command): Promise<Outcome> => {
     switch (command.type) {
       case 'speed.step':
         speed.step(media, command.direction);
-        return formatSpeed(media.playbackRate);
+        return { badge: formatSpeed(media.playbackRate) };
       case 'speed.set':
         speed.set(media, command.speed);
-        return formatSpeed(media.playbackRate);
+        return { badge: formatSpeed(media.playbackRate) };
       case 'speed.toggleFast':
         speed.toggleFast(media);
-        return formatSpeed(media.playbackRate);
+        return { badge: formatSpeed(media.playbackRate) };
       case 'speed.reset':
         speed.reset(media);
-        return formatSpeed(media.playbackRate);
+        return { badge: formatSpeed(media.playbackRate) };
       case 'seek':
-        return seekBy(media, command.seconds) ? formatSkip(command.seconds) : null;
+        return seekBy(media, command.seconds) ? { badge: formatSkip(command.seconds) } : null;
+      case 'track.select':
+        return (await tracks.select(media, command.id)) ? null : { error: 'The site did not switch the audio.' };
+      case 'pip.toggle':
+        return togglePictureInPicture(media);
+      case 'loop.mark':
+        return loops.mark(media);
+      case 'frame.step':
+        return stepFrame(media, command.direction);
+      case 'screenshot':
+        return saveScreenshot(media);
     }
   };
 
   async function run(command: Command | null): Promise<Snapshot | null> {
     const media = tracker.active();
     if (!media) return null;
-    let trackError = false;
-    if (command && prefs.enabled) {
-      if (command.type === 'track.select') {
-        trackError = !(await tracks.select(media, command.id));
-      } else {
-        const badge = execute(media, command);
-        if (badge) showBadge(media, badge);
-      }
-    }
+    const outcome = command && prefs.enabled ? await execute(media, command) : null;
+    const error = outcome && 'error' in outcome ? outcome.error : null;
+    if (outcome) showBadge(media, 'error' in outcome ? outcome.error : outcome.badge);
     return {
       speed: media.playbackRate,
       soundRoute: sound.routeOf(media),
       tracks: tracks.read(media),
-      trackError,
+      playback: {
+        video: media instanceof HTMLVideoElement && media.videoWidth > 0,
+        pip: isInPictureInPicture(media),
+        loop: loops.read(media),
+      },
+      error,
     };
   }
 

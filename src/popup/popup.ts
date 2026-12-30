@@ -1,6 +1,14 @@
 import * as v from 'valibot';
 import type { PrefsPatch } from '../shared/prefs';
-import { TabViewSchema, type Command, type TabView, type ToBackground } from '../shared/protocol';
+import {
+  SnapshotSchema,
+  TabViewSchema,
+  type Command,
+  type TabView,
+  type ToBackground,
+  type ToFrame,
+} from '../shared/protocol';
+import { playbackPanel } from '../playback/panel';
 import { soundPanel } from '../sound/panel';
 import { speedPanel } from '../speed/panel';
 import { tracksPanel } from '../tracks/panel';
@@ -30,6 +38,7 @@ export async function openPopup(): Promise<void> {
   const site = find('h1', HTMLHeadingElement);
   const power = find('[role="switch"]', HTMLInputElement);
   const message = find('.message', HTMLParagraphElement);
+  const error = find('.error', HTMLParagraphElement);
   const show = (state: State): void => {
     document.body.dataset.state = state;
     message.textContent = MESSAGES[state];
@@ -39,19 +48,43 @@ export async function openPopup(): Promise<void> {
   if (tab?.id === undefined || !/^(https?|file):/.test(tab.url ?? '')) return show('blocked');
   const tabId = tab.id;
 
-  const ask = async (request: ToBackground): Promise<void> => {
-    const view = v.parse(TabViewSchema, await chrome.runtime.sendMessage(request));
+  let focusedFrameId: number | null = null;
+
+  const request = async (message: ToBackground): Promise<TabView> =>
+    v.parse(TabViewSchema, await chrome.runtime.sendMessage(message));
+
+  const render = (view: TabView): void => {
+    focusedFrameId = view.focusedFrameId;
     site.textContent = view.site;
     power.checked = view.prefs.enabled;
     if (view.snapshot) for (const panel of panels) panel.update(view.snapshot, view);
+    error.textContent = view.snapshot?.error ?? '';
+    error.hidden = error.textContent === '';
     show(stateOf(view));
   };
 
-  const run = (command: Command): void => void ask({ type: 'popup.run', tabId, command });
+  const ask = async (message: ToBackground): Promise<void> => render(await request(message));
+
+  const runInFrame = async (command: Command, frameId: number): Promise<void> => {
+    const message: ToFrame = { type: 'frame.run', command };
+    const reply = await chrome.tabs.sendMessage(tabId, message, { frameId }).catch(() => null);
+    const snapshot = v.parse(v.nullable(SnapshotSchema), reply);
+    const view = await request({ type: 'popup.open', tabId });
+    render({ ...view, snapshot: snapshot ?? view.snapshot });
+  };
+
+  const run = (command: Command): void => {
+    if (focusedFrameId !== null) void runInFrame(command, focusedFrameId);
+  };
   const save = (patch: PrefsPatch): void => void ask({ type: 'popup.save', tabId, patch });
   const capture = (): void => void ask({ type: 'popup.capture', tabId });
   const release = (): void => void ask({ type: 'popup.release', tabId });
-  const panels = [speedPanel(run), soundPanel({ save, capture, release }), tracksPanel(run, save)];
+  const panels = [
+    speedPanel(run),
+    soundPanel({ save, capture, release }),
+    tracksPanel(run, save),
+    playbackPanel(run),
+  ];
   find('main', HTMLElement).append(...panels.map((panel) => panel.element));
   power.addEventListener('change', () => save({ enabled: power.checked }));
 

@@ -3,5 +3,6 @@ interface Window {
   media: HTMLMediaElement;
   closedRoot: ShadowRoot;
   seen: string[];
+  frameTimes: number[];
   output: { rms(): number; peak(): number };
 }

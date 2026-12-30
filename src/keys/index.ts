@@ -9,7 +9,13 @@ const KEY_COMMANDS: Readonly<Record<string, Command>> = {
   KeyG: { type: 'speed.toggleFast' },
   KeyZ: { type: 'seek', seconds: -10 },
   KeyX: { type: 'seek', seconds: 10 },
+  KeyP: { type: 'pip.toggle' },
+  KeyA: { type: 'loop.mark' },
+  Comma: { type: 'frame.step', direction: -1 },
+  Period: { type: 'frame.step', direction: 1 },
 };
+
+const REPEATABLE: ReadonlySet<Command['type']> = new Set(['speed.step', 'seek', 'frame.step']);
 
 const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
 
@@ -42,6 +48,7 @@ export function listenKeys(page: {
     if (event.isComposing || hasModifier(event) || acceptsText(focusedElement())) return;
     swallow(event);
     handled.add(event.code);
+    if (event.repeat && !REPEATABLE.has(command.type)) return;
     if (focus === 'here') page.run(command);
     else page.forward(command);
   });

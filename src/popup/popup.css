@@ -157,6 +157,7 @@ input[type='range'] {
   color: var(--muted);
 }
 
+.error,
 .message,
 footer {
   margin: 0;

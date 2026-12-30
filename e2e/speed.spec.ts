@@ -37,7 +37,7 @@ test('reset forgets the speed', async ({ context, sites, play }) => {
   await page.locator('video').evaluate((video: HTMLVideoElement) => {
     video.playbackRate = 1.3;
   });
-  await page.keyboard.press('a');
+  await page.keyboard.press('q');
   expect(await speedOf(page)).toBe(1.3);
 });
 

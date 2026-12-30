@@ -11,6 +11,12 @@ const extensionId = (directory: string): string => {
   return Array.from(hash, (digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join('');
 };
 
+const isExtensionWorker = (worker: Worker): boolean => worker.url().startsWith('chrome-extension:');
+
+const extensionWorker = async (context: BrowserContext): Promise<Worker> =>
+  context.serviceWorkers().findLast(isExtensionWorker) ??
+  (await context.waitForEvent('serviceworker', isExtensionWorker));
+
 type Sites = { url(path: string): string; otherUrl(path: string): string };
 
 type TestFixtures = {
@@ -52,7 +58,7 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
     expect(pageErrors).toEqual([]);
   },
   background: async ({ context }, use) => {
-    await use(context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker')));
+    await use(await extensionWorker(context));
   },
   play: async ({ background }, use) => {
     await use(async (page, selector = 'video') => {
@@ -74,7 +80,7 @@ export const test = base.extend<TestFixtures, { sites: Sites }>({
   openPopup: async ({ context }, use) => {
     await use(async (page) => {
       await page.bringToFront();
-      const background = context.serviceWorkers().at(-1) ?? (await context.waitForEvent('serviceworker'));
+      const background = await extensionWorker(context);
       const tab = await background.evaluate(async () => {
         const [active] = await chrome.tabs.query({ active: true });
         return active;
@@ -97,5 +103,20 @@ export const playsOn = async (page: Page | FrameLocator): Promise<void> => {
   const from = await time();
   await expect.poll(time).toBeGreaterThan(from + 0.6);
 };
+
+export const recordFrames = (page: Page | FrameLocator): Promise<void> =>
+  page.locator('video').evaluate((video: HTMLVideoElement) => {
+    window.frameTimes = [];
+    const record = (_now: number, { mediaTime }: VideoFrameCallbackMetadata): void => {
+      window.frameTimes.push(mediaTime);
+      video.requestVideoFrameCallback(record);
+    };
+    video.requestVideoFrameCallback(record);
+  });
+
+export const frameTimes = (page: Page | FrameLocator): Promise<number[]> =>
+  page.locator('html').evaluate(() => window.frameTimes);
+
+export const lastFrame = async (page: Page | FrameLocator): Promise<number> => (await frameTimes(page)).at(-1) ?? 0;
 
 export { expect };

@@ -21,21 +21,17 @@ export function tracksPanel(run: (command: Command) => void, save: (patch: Prefs
   select.addEventListener('change', () => run({ type: 'track.select', id: select.value }));
   const choice = document.createElement('span');
   const remembered = row(choice, button('Forget', () => save({ audio: null })));
-  const error = document.createElement('p');
-  error.className = 'error';
-  error.textContent = 'The site did not switch the audio.';
-  element.append(heading, select, error, remembered);
+  element.append(heading, select, remembered);
 
   return {
     element,
-    update({ tracks: list, trackError }, { prefs: { audio } }) {
+    update({ tracks: list }, { prefs: { audio } }) {
       element.hidden = !list || list.tracks.length < 2;
       if (!list) return;
       const options = list.tracks
         .toSorted(originalFirst)
         .map((track) => new Option(labelOf(track), track.id, false, track.id === list.currentId));
       select.replaceChildren(...options);
-      error.hidden = !trackError;
       remembered.hidden = audio === null;
       choice.textContent = audio && `Remembered: ${nameOf(audio)}`;
     },

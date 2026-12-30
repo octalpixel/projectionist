@@ -39,10 +39,16 @@ async function runInFocusedFrame(tabId: number, command: Command | null): Promis
   return v.parse(v.nullable(SnapshotSchema), reply);
 }
 
-async function viewTab(tabId: number, command: Command | null): Promise<TabView> {
+async function viewTab(tabId: number): Promise<TabView> {
   const site = await siteOfTab(tabId);
-  const snapshot = await runInFocusedFrame(tabId, command);
-  return { site, prefs: await readPrefs(site), snapshot, captured: await isCaptured(tabId) };
+  const snapshot = await runInFocusedFrame(tabId, null);
+  return {
+    site,
+    prefs: await readPrefs(site),
+    snapshot,
+    captured: await isCaptured(tabId),
+    focusedFrameId: await focusedFrame(tabId),
+  };
 }
 
 async function welcome({ tabId, frameId, site }: Frame): Promise<FrameWelcome> {
@@ -64,7 +70,7 @@ async function saveForTab(tabId: number, patch: PrefsPatch): Promise<TabView> {
   const prefs = await savePrefs(await siteOfTab(tabId), patch);
   await broadcast(tabId, { type: 'frame.prefs', prefs });
   await updateCaptureLevel(tabId);
-  return viewTab(tabId, null);
+  return viewTab(tabId);
 }
 
 async function handle(message: ToBackground, sender: chrome.runtime.MessageSender): Promise<unknown> {
@@ -80,17 +86,15 @@ async function handle(message: ToBackground, sender: chrome.runtime.MessageSende
       await runInFocusedFrame(frameOf(sender).tabId, message.command);
       return;
     case 'popup.open':
-      return viewTab(message.tabId, null);
-    case 'popup.run':
-      return viewTab(message.tabId, message.command);
+      return viewTab(message.tabId);
     case 'popup.save':
       return saveForTab(message.tabId, message.patch);
     case 'popup.capture':
       await captureTab(message.tabId);
-      return viewTab(message.tabId, null);
+      return viewTab(message.tabId);
     case 'popup.release':
       await releaseTab(message.tabId);
-      return viewTab(message.tabId, null);
+      return viewTab(message.tabId);
   }
 }
 
