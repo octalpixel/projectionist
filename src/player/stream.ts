@@ -37,6 +37,8 @@ const isBuffered = ({ buffered, currentTime }: HTMLMediaElement): boolean =>
     (index) => buffered.start(index) <= currentTime && currentTime < buffered.end(index),
   );
 
+const endOf = ({ buffered }: SourceBuffer): number => (buffered.length === 0 ? 0 : buffered.end(buffered.length - 1));
+
 async function writerFor(output: Output, track: Track): Promise<(packet: EncodedPacket) => Promise<void>> {
   if (track.isVideoTrack()) {
     const codec = await track.getCodec();
@@ -62,8 +64,8 @@ async function copyPackets(
   otherLoaded: () => AbortSignal,
   signal: AbortSignal,
 ): Promise<boolean> {
-  const isFarAhead = ({ timestamp }: EncodedPacket): boolean =>
-    !signal.aborted && !otherLoaded().aborted && timestamp > video.currentTime + AHEAD_S;
+  const isFarAhead = (): boolean =>
+    !signal.aborted && !otherLoaded().aborted && endOf(buffer) > video.currentTime + AHEAD_S;
   const write = async ({ data }: StreamTargetChunk): Promise<void> => {
     if (signal.aborted) return;
     buffer.appendBuffer(data);
@@ -82,7 +84,7 @@ async function copyPackets(
   const first = (await packets.getKeyPacket(video.currentTime)) ?? (await packets.getFirstKeyPacket());
   if (!first) throw new Error('The track has no key packet');
   for await (const packet of packets.packets(first)) {
-    while (isFarAhead(packet)) await nextEvent(video, 'timeupdate', AbortSignal.any([signal, otherLoaded()]));
+    while (isFarAhead()) await nextEvent(video, 'timeupdate', AbortSignal.any([signal, otherLoaded()]));
     if (signal.aborted) {
       await output.cancel();
       return false;

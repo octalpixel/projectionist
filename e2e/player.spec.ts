@@ -260,3 +260,15 @@ test('the chosen audio language is used again when the same file plays again', a
   await hears(page, 880);
   await expect((await openPopup(page)).getByLabel('Audio track').locator('option:checked')).toHaveText('Spanish');
 });
+
+for (const name of ['few-keys.mkv', 'few-keys.webm']) {
+  test(`${name} plays although its full frames are 15 seconds apart`, async ({ context, background }) => {
+    const page = await openPlayer(context, background);
+    await addFiles(page, name);
+    await playsOn(page);
+    await seek(page, 14);
+    await expect.poll(() => timeOf(page)).toBeGreaterThan(15.5);
+    await seek(page, 38);
+    await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.ended)).toBe(true);
+  });
+}
