@@ -35,6 +35,18 @@ test('a chosen track is in the list and is never the current track', async () =>
   );
 });
 
+test('a language choice finds the language or a regional form of it, and nothing else', () => {
+  fc.assert(
+    fc.property(uniqueTracks, fc.constantFrom(...languages), (tracks, language) => {
+      const [base] = language.split('-');
+      const related = tracks.filter((item) => item.language.split('-')[0] === base).map((item) => item.language);
+      const chosen = chooseTrack(listOf(tracks, 'none'), { type: 'language', language, name: language });
+      if (related.length === 0) expect(chosen).toBeNull();
+      else expect(related.includes(language) ? [language] : related).toContain(chosen?.language);
+    }),
+  );
+});
+
 test('a language choice never returns an auto-dub when a human track in that language exists', async () => {
   await fc.assert(
     fc.property(uniqueTracks, fc.constantFrom(...languages), (tracks, language) => {

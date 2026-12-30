@@ -41,3 +41,13 @@ test('a picture that already covers its player is not zoomed', () => {
     }),
   );
 });
+
+test('scale-down draws like none when the video fits its element, and like contain when it does not', () => {
+  fc.assert(
+    fc.property(size, size, size, (player, element, video) => {
+      const fits = video.width <= element.width && video.height <= element.height;
+      const expected = fillZoom(player, element, video, fits ? 'none' : 'contain');
+      expect(fillZoom(player, element, video, 'scale-down')).toBe(expected);
+    }),
+  );
+});

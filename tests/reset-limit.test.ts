@@ -2,7 +2,13 @@ import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { createResetLimit, RESET_LIMIT } from '../src/speed/reset-limit';
 
-const gaps = fc.array(fc.integer({ min: 0, max: 2 * RESET_LIMIT.windowMs }), { maxLength: 60 });
+const { grants, windowMs } = RESET_LIMIT;
+const gap = fc.oneof(
+  fc.integer({ min: 0, max: windowMs / grants }),
+  fc.constantFrom(windowMs / grants, windowMs / (grants - 1), windowMs),
+  fc.integer({ min: 0, max: 2 * windowMs }),
+);
+const gaps = fc.array(gap, { minLength: 1, maxLength: 60 });
 
 test('grants follow the limit: at most four per window, then none until restored', () => {
   fc.assert(
@@ -13,13 +19,14 @@ test('grants follow the limit: at most four per window, then none until restored
       let stopped = false;
       for (const step of steps) {
         now += step;
-        const recent = granted.filter((time) => now - time < RESET_LIMIT.windowMs).length;
-        stopped ||= recent === RESET_LIMIT.grants;
+        const recent = granted.filter((time) => now - time < windowMs).length;
+        stopped ||= recent === grants;
         expect(limit.grant(now)).toBe(!stopped);
         if (!stopped) granted.push(now);
       }
       limit.restore();
-      expect(limit.grant(now)).toBe(true);
+      const restored = Array.from({ length: grants + 1 }, () => limit.grant(now));
+      expect(restored).toEqual([...Array.from({ length: grants }, () => true), false]);
     }),
   );
 });
