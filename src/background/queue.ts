@@ -1,4 +1,4 @@
-export type Queue = <Result>(task: () => Promise<Result>) => Promise<Result>;
+type Queue = <Result>(task: () => Promise<Result>) => Promise<Result>;
 
 export function createQueue(): Queue {
   let last: Promise<unknown> = Promise.resolve();

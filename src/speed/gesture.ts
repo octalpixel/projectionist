@@ -2,7 +2,7 @@ import { listen } from '../shared/natives';
 
 const CHOICE_MS = 500;
 
-export type Gesture = {
+type Gesture = {
   isHeld(): boolean;
   choseSpeed(media: HTMLMediaElement, at: number, mediaMovedAt: number): boolean;
 };

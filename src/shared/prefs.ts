@@ -11,7 +11,7 @@ export const SpeedSchema = v.pipe(
 
 export const BoostSchema = v.pipe(v.number(), v.minValue(BOOST_LIMITS.min), v.maxValue(BOOST_LIMITS.max));
 
-export const AudioChoiceSchema = v.variant('type', [
+const AudioChoiceSchema = v.variant('type', [
   v.strictObject({ type: v.literal('original') }),
   v.strictObject({
     type: v.literal('language'),

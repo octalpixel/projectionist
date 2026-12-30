@@ -5,7 +5,7 @@ import { createResetLimit } from './reset-limit';
 
 export { formatSpeed } from './format';
 
-export type SpeedControl = {
+type SpeedControl = {
   attach(media: HTMLMediaElement): void;
   prefsChanged(all: Iterable<HTMLMediaElement>): void;
   step(media: HTMLMediaElement, direction: -1 | 1): void;

@@ -1,6 +1,6 @@
 export const RESET_LIMIT = { grants: 4, windowMs: 3000 } as const;
 
-export type ResetLimit = {
+type ResetLimit = {
   grant(now: number): boolean;
   restore(): void;
 };

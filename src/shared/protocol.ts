@@ -21,12 +21,12 @@ export const TrackSchema = v.strictObject({
   kind: v.picklist(['original', 'dub', 'auto-dub', 'unknown']),
 });
 
-export const TrackListSchema = v.strictObject({
+const TrackListSchema = v.strictObject({
   tracks: v.array(TrackSchema),
   currentId: v.string(),
 });
 
-export const CommandSchema = v.variant('type', [
+const CommandSchema = v.variant('type', [
   v.strictObject({ type: v.literal('speed.step'), direction: v.picklist([-1, 1]) }),
   v.strictObject({ type: v.literal('speed.set'), speed: SpeedSchema }),
   v.strictObject({ type: v.literal('speed.toggleFast') }),
@@ -68,7 +68,7 @@ export const SnapshotSchema = v.strictObject({
   subtitles: v.nullable(v.strictObject({ name: v.string(), offset: v.number() })),
 });
 
-export const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);
+const FocusSchema = v.picklist(['here', 'elsewhere', 'none']);
 
 export const ToPageSchema = v.variant('type', [
   v.strictObject({ type: v.literal('prefs'), prefs: PrefsSchema }),

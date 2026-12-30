@@ -51,7 +51,7 @@ export function toggle(name: string, onChange: (on: boolean) => void): HTMLInput
   return element;
 }
 
-export type Slider = { element: HTMLInputElement; show(value: number): void };
+type Slider = { element: HTMLInputElement; show(value: number): void };
 
 export function slider(
   name: string,

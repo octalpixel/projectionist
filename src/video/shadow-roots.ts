@@ -1,6 +1,6 @@
 const roots = new WeakMap<Element, ShadowRoot>();
 
-export const shadowRootOf = (host: Element): ShadowRoot | null => roots.get(host) ?? host.shadowRoot;
+const shadowRootOf = (host: Element): ShadowRoot | null => roots.get(host) ?? host.shadowRoot;
 
 export function watchShadowRoots(attached: (root: ShadowRoot) => void): void {
   Element.prototype.attachShadow = new Proxy(Element.prototype.attachShadow, {

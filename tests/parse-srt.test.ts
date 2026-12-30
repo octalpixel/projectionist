@@ -32,7 +32,7 @@ const line = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9.,'-]{0,23}[A-Za-z0-9]$|^[
 
 const cue = fc
   .record({
-    startMs: fc.integer({ min: 0, max: 20_000 }),
+    startMs: fc.oneof(fc.integer({ min: 0, max: 20_000 }), fc.integer({ min: 0, max: 12 * 3_600_000 })),
     durationMs: fc.integer({ min: 100, max: 5_000 }),
     lines: fc.array(line, { minLength: 1, maxLength: 3 }),
   })

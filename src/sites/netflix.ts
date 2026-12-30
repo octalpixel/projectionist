@@ -1,4 +1,4 @@
-export type NetflixPlayer = {
+type NetflixPlayer = {
   getCurrentTime(): number;
   seek(milliseconds: number): void;
 };
